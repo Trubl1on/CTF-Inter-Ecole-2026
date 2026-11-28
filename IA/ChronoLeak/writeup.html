@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — ChronoLeak</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">IA / ML · Gradient Leakage</div>
+    <h1>Chrono<span class="hl">Leak</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>IA / ML</strong></span>
+      <span class="meta-item">Vecteur <strong>Gradient Leakage (LoRA / SGD)</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      A chain of LoRA adapters was seized from the Omni-Shogun Core's fine-tuning pipeline.
+      Nineteen ticks in the life of a compromised run.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    On nous fournit 20 adaptateurs LoRA consécutifs (<code>adapter_t0</code> … <code>adapter_t19</code>),
+    capturés à chaque pas d'un entraînement SGD sur <strong>un seul batch</strong>. L'absence de momentum
+    fait que la différence entre deux adaptateurs voisins <strong>est</strong> exactement le gradient de
+    l'étape (au signe et au pas d'apprentissage près). Comme les adaptateurs ne ciblent que la couche de
+    sortie <code>lm_head</code>, le gradient de la cross-entropy fait ressortir, à chaque pas, la ligne du
+    <strong>token cible</strong> dans le vocabulaire. En recollant ces tokens pas à pas puis en les décodant
+    avec le vocabulaire BPE d'OPT, on reconstitue la séquence d'entraînement secrète, qui est le flag.
+  </p>
+
+  <p>
+    La cible est une chaîne d'adaptateurs LoRA (<code>lm_head</code> de <code>facebook/opt-125m</code>)
+    issus d'un pipeline de fine-tuning.
+  </p>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Il s'agit d'une <strong>fuite de gradient / reconstruction de données d'entraînement</strong>
+    (gradient leakage) à partir d'une série d'adaptateurs : publier la trajectoire LoRA d'un run SGD revient
+    à publier la suite des tokens cibles.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance (modèle fourni, surface)</h2>
+
+  <p>Contenu de <code>ml_chronoleak/</code> :</p>
+
+  <ol class="step-list">
+    <li><code>adapter_t0.safetensors</code> … <code>adapter_t19.safetensors</code> : 20 adaptateurs LoRA
+        (≈167 Mo chacun).</li>
+    <li><code>INFO.yaml</code> : <code>release_type: lora_sgd_adjacent_adapters</code> —
+        <em>« Adjacent LoRA adapters from consecutive SGD updates on one batch »</em>. C'est l'indice clé :
+        adaptateurs <strong>adjacents</strong> de pas SGD <strong>consécutifs</strong>.</li>
+    <li><code>lora_config.json</code> : base <code>facebook/opt-125m</code> (<code>OPTForCausalLM</code>),
+        <code>peft_type: LORA</code>, <code>r: 64</code>, <code>lora_alpha: 64</code>,
+        <code>lora_dropout: 0</code>, <strong><code>target_modules: ["lm_head"]</code></strong>. Seule la
+        tête de langage est adaptée.</li>
+    <li><code>train_args.json</code> : <code>optimizer: SGD</code>, <code>lr: 0.001</code>,
+        <strong><code>momentum: 0.0</code></strong>, <code>weight_decay: 0.0</code>, <code>seq_len: 19</code>,
+        <code>num_steps: 19</code>.</li>
+  </ol>
+
+  <p>
+    <code>vocab/vocab.json</code> : le vocabulaire BPE byte-level (GPT-2/OPT) nécessaire pour décoder des
+    IDs de tokens en texte.
+  </p>
+
+  <h3>Structure d'un adaptateur</h3>
+
+  <p>Chaque adaptateur contient trois tenseurs (préfixés <code>lm_head.</code>) :</p>
+
+<div class="code-block"><span class="keyword">base_layer.weight</span>   <span class="comment"># poids figés de lm_head, shape (vocab≈50272, 768)</span>
+<span class="keyword">lora_A.weight</span>       <span class="comment"># shape (r=64, 768)</span>
+<span class="keyword">lora_B.weight</span>       <span class="comment"># shape (vocab≈50272, 64)</span></div>
+
+  <p>
+    Le poids effectif ajouté est <code>ΔW = (alpha/r)·B·A</code>, de shape <code>(vocab, 768)</code> :
+    <strong>une ligne par token du vocabulaire</strong>.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p>
+    Il s'agit d'une <strong>fuite de gradient / reconstruction de données d'entraînement</strong>
+    (gradient leakage) à partir d'une série d'adaptateurs.
+  </p>
+
+  <ol class="step-list">
+    <li><strong>SGD sans momentum = gradient brut.</strong> Avec <code>momentum=0</code>,
+        <code>weight_decay=0</code>, chaque pas est <code>θ_{k+1} = θ_k − lr·g_k</code>. Donc
+        <code>θ_{k+1} − θ_k = −lr·g_k</code>. La différence de deux adaptateurs voisins restitue
+        directement le gradient de l'étape.</li>
+    <li><strong>Le gradient de <code>lm_head</code> fuit le token cible.</strong> Pour la couche de sortie,
+        le gradient par rapport au poids vaut <code>(softmax − one_hot(cible))ᵀ · h</code>. La ligne
+        correspondant au <strong>token cible</strong> reçoit la contribution <code>(p − 1)·h</code>,
+        nettement plus grande en norme que celle de tous les autres tokens (qui ne reçoivent que
+        <code>p·h</code>). La ligne dominante <strong>identifie le token</strong> appris à ce pas.</li>
+    <li><strong>B part de zéro.</strong> <code>init_lora_weights: "gaussian"</code> initialise A en gaussien
+        et <strong>B à zéro</strong>. La structure du gradient se retrouve donc proprement dans
+        <code>ΔB = B[k+1] − B[k]</code>, sans avoir à reconstruire tout <code>ΔW</code>.</li>
+  </ol>
+
+  <div class="math-block">
+    θ_{k+1} − θ_k  =  −lr · g_k<br>
+    ∂L/∂W_lm_head  =  (softmax − one_hot(cible))ᵀ · h<br>
+    ligne cible  ←  (p − 1)·h      ·      autres lignes  ←  p·h
+  </div>
+
+  <p>
+    Autrement dit, publier la trajectoire des adaptateurs d'un run SGD revient à publier la suite des
+    tokens cibles : la séquence d'entraînement « secrète » est entièrement récupérable.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT ══ -->
+  <h2 class="w3">Exploitation (méthode ML réelle)</h2>
+
+  <h3>Étape 1 — Lecture des safetensors et extraction des tenseurs LoRA</h3>
+
+  <p>
+    (<code>work/load.py</code>, <code>work/a1.py</code>) <code>load.py</code> parse le header safetensors à
+    la main (longueur sur 8 octets + JSON + données <code>float32</code>) et retire le préfixe
+    <code>lm_head.</code>. <code>a1.py</code> charge les 20 adaptateurs, vérifie que
+    <code>base_layer.weight</code> est identique partout (base figée : seul le LoRA bouge), puis empile
+    <code>lora_A</code> dans <code>A.npy</code> et <code>lora_B</code> dans <code>B.npy</code>.
+  </p>
+
+  <h3>Étape 2 — Différences adjacentes et détection de la ligne dominante</h3>
+
+  <p>
+    (<code>work/a2.py</code>) Pour chaque pas <code>k</code>, on calcule <code>ΔB = B[k+1] − B[k]</code> et
+    la <strong>norme de chaque ligne</strong> (<code>np.linalg.norm(dB, axis=1)</code> → une valeur par
+    token du vocabulaire). À chaque étape, <strong>une seule ligne ressort</strong>, ~10× au-dessus de la
+    suivante : son indice est l'ID du token cible de ce pas. La toute première différence
+    (<code>t0 → t1</code>) est nulle, ce qui laisse <strong>18 tokens</strong> utiles.
+  </p>
+
+  <h3>Étape 3 — Collecte des IDs et décodage BPE</h3>
+
+  <p>(<code>work/dec.py</code>) Les 18 IDs dominants extraits pas à pas :</p>
+
+<div class="code-block">[<span class="number">31445</span>, <span class="number">387</span>, <span class="number">45152</span>, <span class="number">462</span>, <span class="number">288</span>, <span class="number">338</span>, <span class="number">306</span>, <span class="number">1215</span>, <span class="number">462</span>, <span class="number">3079</span>, <span class="number">330</span>, <span class="number">1215</span>, <span class="number">29</span>, <span class="number">246</span>, <span class="number">8344</span>, <span class="number">246</span>, <span class="number">1872</span>, <span class="number">24303</span>]</div>
+
+  <p>
+    <code>dec.py</code> reconstruit la table byte-level BPE de GPT-2/OPT (mapping octets → caractères
+    unicode imprimables) et décode chaque ID via <code>vocab.json</code>, puis réassemble les octets :
+  </p>
+
+<div class="code-block"><span class="number">31445</span> <span class="string">'ĠHT'</span>   <span class="number">387</span> <span class="string">'B'</span>    <span class="number">45152</span> <span class="string">'{'</span>   <span class="number">462</span> <span class="string">'l'</span>    <span class="number">288</span> <span class="string">'0'</span>    <span class="number">338</span> <span class="string">'r'</span>
+<span class="number">306</span> <span class="string">'4'</span>       <span class="number">1215</span> <span class="string">'_'</span>   <span class="number">462</span> <span class="string">'l'</span>     <span class="number">3079</span> <span class="string">'34'</span>  <span class="number">330</span> <span class="string">'k'</span>    <span class="number">1215</span> <span class="string">'_'</span>
+<span class="number">29</span> <span class="string">'s'</span>        <span class="number">246</span> <span class="string">'3'</span>    <span class="number">8344</span> <span class="string">'cr'</span>   <span class="number">246</span> <span class="string">'3'</span>    <span class="number">1872</span> <span class="string">'ts'</span>  <span class="number">24303</span> <span class="string">'}'</span></div>
+
+  <p>
+    Concaténé (le <code>Ġ</code> est l'espace de tête byte-level) : <code> HTB{l0r4_l34k_s3cr3ts}</code>.
+  </p>
+
+  <div class="callout tip">
+    <span class="callout-icon">🔑</span>
+    <span>Après réassemblage des octets BPE, la séquence d'entraînement secrète reconstituée
+    <strong>est</strong> le flag.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FLAG ══ -->
+  <div class="flag-box">
+    <div class="flag-label">✓ Flag capturé</div>
+    <div class="flag-value">HTB{<span class="word">l0r4_l34k_s3cr3ts</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="w4">Résumé</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Primitive</th><th>Résultat</th></tr>
+    <tr>
+      <td>Lecture</td>
+      <td><span class="badge blue">parse safetensors → A/B</span></td>
+      <td>Extraction de <code>lora_A</code> / <code>lora_B</code>, base figée vérifiée</td>
+    </tr>
+    <tr>
+      <td>Différences</td>
+      <td><span class="badge blue">ΔB = B[k+1] − B[k]</span></td>
+      <td>SGD sans momentum → gradient brut par pas</td>
+    </tr>
+    <tr>
+      <td>Détection</td>
+      <td><span class="badge blue">norme de ligne dominante</span></td>
+      <td>1 ligne ~10× au-dessus → ID du token cible (18 tokens)</td>
+    </tr>
+    <tr>
+      <td>Décodage</td>
+      <td><span class="badge blue">BPE byte-level OPT</span></td>
+      <td>IDs → octets → flag reconstruit</td>
+    </tr>
+  </table>
+
+  <h3>Fichiers clés</h3>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>ml_chronoleak/INFO.yaml</code></td><td>Révèle « adjacent LoRA adapters from consecutive SGD updates »</td></tr>
+    <tr><td><code>ml_chronoleak/lora_config.json</code></td><td><code>target_modules: ["lm_head"]</code>, <code>r=64</code>, init B à zéro</td></tr>
+    <tr><td><code>ml_chronoleak/train_args.json</code></td><td>SGD, <code>lr=0.001</code>, <code>momentum=0</code>, 19 pas</td></tr>
+    <tr><td><code>ml_chronoleak/adapter_t0..t19.safetensors</code></td><td>La trajectoire LoRA (données brutes)</td></tr>
+    <tr><td><code>vocab/vocab.json</code></td><td>Vocabulaire BPE pour le décodage</td></tr>
+    <tr><td><code>work/load.py</code></td><td>Parseur safetensors</td></tr>
+    <tr><td><code>work/a1.py</code></td><td>Extraction de A/B</td></tr>
+    <tr><td><code>work/a2.py</code></td><td>Détection de la ligne (token) dominante par pas</td></tr>
+    <tr><td><code>work/dec.py</code></td><td>Décodage BPE des IDs → flag</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Lucky Cast Strike</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">Mobile · Android Forensics / Reverse</div>
+    <h1>Lucky <span class="hl">Cast Strike</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>Mobile (Android)</strong></span>
+      <span class="meta-item">Vecteur <strong>APK + lib native (forensics / reverse)</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      « Lucky Cast Strike » est un faux jeu de gacha qui, sous couvert de « Cast Session », capture
+      l'écran toutes les 3 secondes via <strong>MediaProjection</strong>, chiffre chaque PNG
+      (XOR maison → AES-128-CBC → inversion d'octets) et l'envoie à un bot Telegram.
+      Objectif : reverser <code>libluckystrike.so</code> et les ressources, reconstituer la clé AES
+      et le jeton du bot, déchiffrer les 20 captures du téléphone — l'une d'elles livre les
+      identifiants du serveur <code>servermanager.bleco.htb</code>.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Un dump de partition Android ne contient qu'une seule application tierce :
+    <code>htb.blacowhait.luckystrike</code>. Derrière l'interface de gacha, l'app maintient un service
+    de premier plan qui capture l'écran en boucle et exfiltre les PNG chiffrés vers Telegram. Toute la
+    chaîne se remonte <strong>statiquement</strong> : décompilation Java, désassemblage de la
+    bibliothèque native, réimplémentation du chiffrement, puis déchiffrement des captures.
+  </p>
+
+  <ol class="step-list">
+    <li><strong>Reconnaissance</strong> — identifier l'APK, les 20 fichiers <code>*.enc.png</code> et
+        les préférences de jeu dans le dump.</li>
+    <li><strong>Reverse</strong> — décompiler <code>CastHelper</code> et désassembler
+        <code>libluckystrike.so</code> pour retrouver la routine crypto et les constantes.</li>
+    <li><strong>Réimplémentation</strong> — reproduire le LCG-XOR, reconstituer la clé AES et le jeton
+        Telegram.</li>
+    <li><strong>Déchiffrement &amp; lecture</strong> — décoder les 20 captures et y lire les
+        identifiants du serveur.</li>
+  </ol>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Le challenge n'a pas de flag unique <code>HTB{…}</code> : c'est un questionnaire à huit
+    réponses. La dernière réponse — les credentials lus dans <code>Credential.txt</code> via les
+    captures déchiffrées — fait office de flag.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance</h2>
+
+  <h3>Dump &amp; manifest</h3>
+
+  <p>
+    Le dump Android ne contient qu'une seule app tierce, et vingt captures chiffrées dans le dossier
+    public des screenshots :
+  </p>
+
+<div class="code-block"><span class="comment"># Application installée (unique app tierce du dump)</span>
+data/app/htb.blacowhait.luckystrike-yoYeqUW1pA…/base.apk
+
+<span class="comment"># Captures chiffrées</span>
+storage/emulated/0/Pictures/Screenshots/*.enc.png      <span class="comment">(20 fichiers)</span>
+
+<span class="comment"># État du jeu (utilisateur « king »)</span>
+data/data/htb.blacowhait.luckystrike/shared_prefs/game.xml</div>
+
+  <p>
+    Le manifest (jadx) déclare les permissions <code>INTERNET</code>, <code>FOREGROUND_SERVICE</code> et
+    <code>FOREGROUND_SERVICE_MEDIA_PROJECTION</code> ; le service <code>CastHelper</code> n'est pas
+    exporté et porte <code>foregroundServiceType="mediaProjection"</code> ; l'application est
+    <code>debuggable="true"</code>.
+  </p>
+
+  <h3>Décompilation jadx</h3>
+
+  <p>
+    <code>base.apk</code> est dézippé puis passé à jadx. La logique utile est dans <code>CastHelper</code>
+    (classes6.dex) : natives <code>enc(byte[])</code>, <code>key()</code>, <code>token(byte[])</code> et
+    <code>System.loadLibrary("luckystrike")</code>.
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><code>jadx.log</code> rapporte <strong>102 erreurs</strong>, mais les classes utiles sont
+    intactes.</span>
+  </div>
+
+  <h3>Surface native</h3>
+
+  <p>
+    Seule lib native de l'app : <code>apk/lib/x86_64/libluckystrike.so</code> (43 Ko, stripped, x86-64).
+    Pas de packer ni d'anti-Frida rencontré ; l'obfuscation est légère (XOR maison, jeton encodé en hex
+    dans <code>strings.xml</code>).
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p>
+    Le jeu est lui-même l'outil de vol : il garde un service de premier plan actif après fermeture de
+    l'app, capture l'écran en boucle et exfiltre via Telegram. Tous les secrets sont récupérables
+    statiquement :
+  </p>
+
+  <ol class="step-list">
+    <li>La routine crypto est un <strong>LCG-XOR codé en dur</strong> (graine
+        <code>0x9E3779B9</code>, puis <code>s = s*0x19660D + 0x3C6EF35F</code>), pas un algorithme
+        standard.</li>
+    <li>La <strong>clé AES</strong> dérive du littéral <code>.rodata</code>
+        <code>avaluefromnative</code> et de deux constantes voisines.</li>
+    <li>Le <strong>token Telegram</strong> est une chaîne hexadécimale dans
+        <code>res/values/strings.xml</code> (<code>Ygy</code>), décodée par la même routine puis
+        inversée.</li>
+    <li>Les captures ne sont protégées par rien d'autre que cette chaîne, l'inversion du fichier étant
+        la seule étape « en plus ».</li>
+  </ol>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT 1 ══ -->
+  <h2 class="w3">Exploitation — analyse native &amp; réimplémentation</h2>
+
+  <h3>Analyse native</h3>
+
+  <p>
+    <code>readelf</code> / <code>objdump</code> localisent les exports JNI et le cœur crypto dans
+    <code>libluckystrike.so</code> :
+  </p>
+
+<div class="code-block"><span class="comment"># Exports JNI</span>
+Java_…_enc      @ <span class="number">0x4150</span>
+Java_…_token    @ <span class="number">0x4740</span>
+Java_…_key      @ <span class="number">0x4960</span>
+
+<span class="comment"># Cœur crypto</span>
+sub_4520
+
+<span class="comment"># Dump .rodata (0x1580–0x15E0)</span>
+clé de flux 32 o : <span class="string">603deb…dff4</span>
+nonce            : <span class="string">deadbeef0001020304050607</span>
+littéral         : <span class="string">avaluefromnative</span>
+nonce2           : <span class="string">1122…bbcc</span>
+key2             : <span class="string">0a1b…e2f3</span></div>
+
+  <h3>Réimplémentation (scripts/solve.py)</h3>
+
+  <p>
+    Le LCG-XOR est auto-inverse. La clé AES vaut
+    <code>stream_xor("avaluefromnative", key2, nonce2)</code> ; le token vaut
+    <code>stream_xor(hex("Ygy"), "avaluefromnative", nonce2)</code> puis inversion :
+  </p>
+
+<div class="code-block"><span class="comment"># Clé AES-128</span>
+d190502d3592af60c6610b15c62ce8a3
+
+<span class="comment"># Token Telegram (après stream_xor puis inversion)</span>
+8179215057:AAFxHAYKcMpgXjTEm7Kn_W-EqRKLfaXbTEs</div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT 2 ══ -->
+  <h2 class="w4">Exploitation — déchiffrement &amp; lecture des captures</h2>
+
+  <h3>Pipeline de déchiffrement</h3>
+
+  <ol class="step-list">
+    <li><strong>Inverser le fichier</strong> → 16 octets d'IV + ciphertext.</li>
+    <li><strong>AES-128-CBC / PKCS5</strong> avec la clé reconstituée.</li>
+    <li><strong>XOR de flux</strong>. Les 20 fichiers donnent des PNG valides 1440×2960
+        (<code>decrypted/</code>).</li>
+  </ol>
+
+  <h3>Lecture des captures</h3>
+
+  <p>
+    <code>montage.png</code> (planche des 20 écrans) montre le jeu puis l'ouverture de
+    <code>Download/Credential.txt</code> (16:33:05 et 16:33:08). <code>cred_crop.png</code> montre
+    l'en-tête « SENSITIVE CREDENTIAL » et <code>Login : https://servermanager.bleco.htb</code> ;
+    <code>cred_both.png</code> donne <code>User : buzz3rACC0unt</code> /
+    <code>Pass : fufaethanol!#1</code>.
+  </p>
+
+  <div class="callout tip">
+    <span class="callout-icon">🔍</span>
+    <span><code>cmp.png</code> + <code>scripts/glyph.py</code> lèvent l'ambiguïté <code>0</code>/<code>O</code> :
+    le glyphe mesure 21 px, contre 23–24 px pour le <code>O</code> de <code>OUR</code> — c'est bien un
+    zéro.</span>
+  </div>
+
+  <h3>Côté Java</h3>
+
+  <p>
+    <code>GachaActivity</code> obtient MediaProjection puis appelle
+    <code>ContextCompat.startForegroundService</code> (<code>GachaActivity.java:205</code>) ;
+    <code>onStartCommand</code> fait <code>startForeground(1001, …)</code> et renvoie <code>1</code>
+    (<code>START_STICKY</code>). <code>saveBitmap</code> enchaîne PNG → <code>enc()</code> →
+    <code>encc()</code> AES/CBC (IV aléatoire placé en tête) → inversion → MediaStore
+    (<code>Pictures/Screenshots/yyyyMMdd_HHmmss.enc.png</code>) + POST OkHttp
+    <code>sendDocument</code> vers le chat <code>-4635267083</code> (légende = IP Wi-Fi).
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ QUESTIONNAIRE ══ -->
+  <h2 class="w1">Questionnaire</h2>
+
+  <p>
+    Statut du questionnaire : la chaîne <code>XOR+AES+REVERSE</code> a été proposée mais rejetée par la
+    plateforme (orthographe exacte inconnue) ; les deux questions « API » (capture et persistance) ont
+    essayé plusieurs noms sans confirmation finale.
+  </p>
+
+  <table class="summary-table">
+    <tr><th>#</th><th>Question</th><th>Réponse</th></tr>
+    <tr>
+      <td>1</td>
+      <td>Package</td>
+      <td><code>htb.blacowhait.luckystrike</code></td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>API de persistance</td>
+      <td>service de premier plan (<code>startForegroundService</code>/<code>startForeground</code>,
+          <code>foregroundServiceType="mediaProjection"</code>) — libellé exact non confirmé</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>API de capture</td>
+      <td><code>MediaProjection</code> (<code>MediaProjectionManager.createScreenCaptureIntent</code> →
+          <code>createVirtualDisplay</code> → <code>ImageReader</code>) — libellé exact non confirmé</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>Bibliothèque native</td>
+      <td><code>libluckystrike.so</code></td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Chaîne de chiffrement</td>
+      <td>XOR maison + AES-128-CBC + inversion d'octets (libellé exact non confirmé)</td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Clé AES (hex)</td>
+      <td><code>d190502d3592af60c6610b15c62ce8a3</code></td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>Token Telegram</td>
+      <td><code>8179215057:AAFxHAYKcMpgXjTEm7Kn_W-EqRKLfaXbTEs</code></td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>Credentials</td>
+      <td><code>buzz3rACC0unt:fufaethanol!#1</code></td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Primitive</th><th>Résultat</th></tr>
+    <tr>
+      <td>Reconnaissance</td>
+      <td><span class="badge blue">dump Android · APK unique</span></td>
+      <td>20 captures <code>*.enc.png</code> + état du jeu (<em>king</em>)</td>
+    </tr>
+    <tr>
+      <td>Reverse Java</td>
+      <td><span class="badge blue">jadx · CastHelper</span></td>
+      <td>Natives <code>enc</code> / <code>key</code> / <code>token</code> identifiées</td>
+    </tr>
+    <tr>
+      <td>Reverse natif</td>
+      <td><span class="badge blue">objdump · libluckystrike.so</span></td>
+      <td>LCG-XOR, clé de flux, nonces, key2 dans <code>.rodata</code></td>
+    </tr>
+    <tr>
+      <td>Réimplémentation</td>
+      <td><span class="badge blue">scripts/solve.py</span></td>
+      <td>Clé AES + token Telegram reconstitués</td>
+    </tr>
+    <tr>
+      <td>Déchiffrement</td>
+      <td><span class="badge blue">inversion → AES-128-CBC → XOR</span></td>
+      <td>20 PNG valides 1440×2960 (<code>decrypted/</code>)</td>
+    </tr>
+    <tr>
+      <td>Lecture</td>
+      <td><span class="badge green">captures déchiffrées</span></td>
+      <td><code>Credential.txt</code> → credentials du serveur</td>
+    </tr>
+  </table>
+
+  <!-- ══ FLAG ══ -->
+  <div class="flag-box">
+    <div class="flag-label">Dernière réponse du questionnaire (pas de flag HTB{…} unique)</div>
+    <div class="flag-value"><span class="word">buzz3rACC0unt:fufaethanol!#1</span></div>
+  </div>
+
+  <p>
+    Login associé : <code>https://servermanager.bleco.htb</code>. Les huit questions sont marquées
+    <em>Unsolved flag</em> ; la clé AES et le token Telegram ci-dessus ont été retrouvés mais les
+    libellés exacts des deux questions « API » et de la chaîne de chiffrement restent non confirmés.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>apk/</code></td><td>Contenu de <code>base.apk</code> ; <code>apk/lib/x86_64/libluckystrike.so</code> = crypto native</td></tr>
+    <tr><td><code>jadx_out/</code></td><td>Décompilation ; <code>sources/htb/blacowhait/luckycaststrike/CastHelper.java</code> (capture, chiffrement, exfiltration), <code>resources/AndroidManifest.xml</code>, <code>resources/res/values/strings.xml</code> (token <code>Ygy</code>)</td></tr>
+    <tr><td><code>lib.asm</code></td><td>Désassemblage de la lib (routine 0x4520, exports JNI)</td></tr>
+    <tr><td><code>scripts/solve.py</code></td><td>Réimplémentation du chiffrement + déchiffreur de captures</td></tr>
+    <tr><td><code>scripts/glyph.py</code></td><td>Mesure des glyphes <code>0</code>/<code>O</code></td></tr>
+    <tr><td><code>decrypted/</code></td><td>20 captures déchiffrées</td></tr>
+    <tr><td><code>storage/emulated/0/Pictures/Screenshots/</code></td><td>Originaux <code>*.enc.png</code></td></tr>
+    <tr><td><code>montage.png</code>, <code>cred_crop.png</code>, <code>cred_crop2.png</code>, <code>cred_crop3.png</code>, <code>cred_both.png</code>, <code>cmp.png</code></td><td>Planche et extraits lus</td></tr>
+    <tr><td><code>data/</code></td><td>Dump de partition (dont <code>shared_prefs/game.xml</code>)</td></tr>
+    <tr><td><code>jadx.log</code></td><td>Log de décompilation (102 erreurs, classes utiles intactes)</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

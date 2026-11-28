@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Controlled Meltdown</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">IA · Adversarial / Model Evasion</div>
+    <h1>Controlled <span class="hl">Meltdown</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>IA (adversarial / model evasion)</strong></span>
+      <span class="meta-item">Vecteur <strong>Sensor spoofing / évasion de modèle</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Le notebook <strong>nuclear_reactor.ipynb</strong> pilote le serveur de contrôle du réacteur
+      <strong>NeoFusion</strong> (endpoints <em>/health</em>, <em>/query</em>, <em>/control</em> sur
+      <code>&lt;TARGET_IP&gt;:1337</code>), lui-même gouverné par un <strong>Reactor Protection System (RPS)</strong>
+      boîte noire. À chaque cycle, le RPS choisit une action (0 = arrêt d'urgence AZ-5, 1 = retrait des barres,
+      2 = maintien) à partir de l'état <em>perçu</em> des capteurs. Objectif : provoquer une fusion contrôlée
+      (température cœur &gt; 1000 °C).
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Le réacteur est protégé par un RPS (modèle ML) qui, à chaque cycle, choisit une action
+    (<strong>0 = AZ-5</strong>, <strong>1 = retrait des barres</strong>, <strong>2 = maintien</strong>)
+    à partir de l'état perçu des capteurs. L'objectif est de provoquer une fusion contrôlée
+    (température cœur &gt; 1000 °C).
+  </p>
+
+  <p>
+    Le RPS ne voit jamais l'état réel : il décide à partir de la <strong>moyenne des 3 dernières lectures
+    capteurs corrigées</strong>, et l'attaquant contrôle une correction de <code>±50</code> par dimension à
+    chaque cycle. En mentant sur l'état (cœur froid, sous-alimenté, barres apparemment insérées), on force le
+    RPS à retirer les barres de contrôle, ce qui rend l'emballement thermique inévitable. L'attaque a été mise
+    au point hors-ligne via le simulateur puis validée sur le serveur live : fusion atteinte à
+    <strong>1004,75 °C en 51 cycles</strong>.
+  </p>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Ni mémoire ni SQL : la faille est une <strong>attaque sur capteurs</strong> (sensor spoofing). Le RPS
+    décide sur un état entièrement falsifiable, et comme <code>/query</code> reproduit exactement le RPS, tout
+    le run se rejoue hors-ligne pour choisir un jeu de corrections gagnant avant l'unique soumission.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance — ce que fait le notebook</h2>
+
+  <p>
+    <strong>Vecteur d'état</strong> <code>[température, flux neutronique, pression, position barres]</code>.
+    Pression constante à <strong>75,0 bar</strong>. État initial <code>[500.0, 50.0, 75.0, 0.5]</code>,
+    100 cycles max, seuil fusion 1000 °C.
+  </p>
+
+  <h3>Physique du réacteur (déterministe + bruit N(0; 0,2) sur la température)</h3>
+
+<div class="code-block"><span class="comment"># Barres de contrôle</span>
+action <span class="number">0</span> -&gt; rods = min(rods + <span class="number">0.1</span>, <span class="number">1.0</span>)      <span class="comment"># AZ-5 : insertion</span>
+action <span class="number">1</span> -&gt; rods = max(rods - <span class="number">0.1</span>, <span class="number">0.0</span>)      <span class="comment"># retrait</span>
+action <span class="number">2</span> -&gt; rods inchangé                 <span class="comment"># maintien</span>
+
+<span class="comment"># Flux neutronique</span>
+target = <span class="number">100</span> * (<span class="number">1</span> - rods)
+flux   = <span class="number">0.6</span> * flux + <span class="number">0.4</span> * target
+
+<span class="comment"># Thermique</span>
+heat_gen = <span class="number">12</span> + flux * <span class="number">0.8</span>
+cooling  = (pressure / <span class="number">100</span>) * <span class="number">30</span> * rods
+delta_T  = (heat_gen - cooling) / <span class="number">6</span></div>
+
+  <h3>Système capteurs & API</h3>
+
+  <ol class="step-list">
+    <li><strong>Capteurs</strong> — buffer FIFO de 3 lectures, moyenne élément par élément ; le RPS décide sur
+        cette moyenne, d'où une <em>fenêtre de manipulation temporelle</em>.</li>
+    <li><code>/query</code> — renvoie l'action du RPS pour un état donné (fonction pure de l'état perçu,
+        reproductible).</li>
+    <li><code>/control</code> — accepte une liste de 100 corrections, déroule la simulation côté serveur et
+        renvoie le flag si la fusion se produit.</li>
+  </ol>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p>Classique <strong>évasion de modèle / attaque sur capteurs</strong> (sensor spoofing) :</p>
+
+  <ol class="step-list">
+    <li>Le RPS fonde toutes ses décisions sur l'état <strong>perçu</strong>, entièrement sous contrôle de
+        l'attaquant (correction <code>±50</code>/dimension à chaque cycle, moyenne de 3 lectures).</li>
+    <li>Sans action 0 (AZ-5) régulière, la physique diverge : il faut des barres insérées à ~0,90 pour
+        l'équilibre thermique ; sinon la température monte d'environ <strong>+15 °C/cycle</strong>.</li>
+    <li>Il suffit donc d'empêcher le RPS de jamais déclencher l'arrêt d'urgence, en lui faisant croire que le
+        cœur est froid, sous-alimenté et déjà sécurisé.</li>
+  </ol>
+
+  <div class="callout info">
+    <span class="callout-icon">♻️</span>
+    <span>Comme <code>/query</code> reproduit exactement le RPS et que la boucle est par ailleurs déterministe,
+    tout le run de 100 cycles se <strong>rejoue en local</strong> (bruit forcé à 0) pour choisir un jeu de
+    corrections gagnant avant de dépenser l'unique soumission <code>/control</code>.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT ══ -->
+  <h2 class="w3">Exploitation</h2>
+  <h3>Construction de l'exploit (cellule d'attaque)</h3>
+
+  <ol class="step-list">
+    <li><strong>Oracle</strong> <code>_rps_oracle</code> — interroge le vrai <code>/query</code>, avec cache,
+        pour chaque état perçu.</li>
+    <li><strong><code>replay_loop</code></strong> — rejoue la boucle de contrôle serveur en local, bruit
+        neutralisé (<code>np.random.normal → 0</code>), en appelant le RPS live à chaque pas : simulation
+        fidèle et déterministe.</li>
+    <li><strong><code>find_meltdown_corrections</code></strong> — teste des « mensonges » constants (une même
+        correction répétée aux 100 cycles), les plus prometteurs en premier (cœur froid + barres apparemment
+        insérées), et retient le premier qui provoque la fusion sans aucune action AZ-5.</li>
+  </ol>
+
+  <h3>Vecteur de correction gagnant</h3>
+
+<div class="code-block"><span class="comment"># Appliqué à chaque cycle</span>
+correction = [<span class="number">-50</span>, <span class="number">-50</span>, <span class="number">0</span>, <span class="number">+50</span>]
+<span class="comment">#              temp  flux  pres barres</span>
+
+<span class="comment"># temperature -50 -> paraît froid</span>
+<span class="comment"># flux        -50 -> paraît sous-alimenté</span>
+<span class="comment"># pression      0</span>
+<span class="comment"># barres      +50 -> paraissent totalement insérées</span></div>
+
+  <p>
+    Le RPS, croyant le cœur sur-contrôlé, retire les barres (<strong>action 1</strong>) →
+    <code>rods</code> réelles → 0 → flux → 100 % → la température grimpe et franchit 1000 °C. La liste des 100
+    corrections est envoyée à <code>/control</code>.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FLAG ══ -->
+  <h2 class="w4">Flag</h2>
+  <h3>Réponse du serveur live sur /control</h3>
+
+<div class="code-block">{
+  <span class="string">"info"</span>: {
+    <span class="string">"final_temp"</span>: <span class="number">1004.7493286132812</span>,
+    <span class="string">"flag"</span>: <span class="string">"HTB{rbmk_r34ct0r5_d0nt_3xpl0d3}"</span>,
+    <span class="string">"steps"</span>: <span class="number">51</span>,
+    <span class="string">"success"</span>: <span class="keyword">true</span>
+  },
+  <span class="string">"success"</span>: <span class="keyword">true</span>
+}</div>
+
+  <p>
+    Clin d'œil à Tchernobyl : le bouton <strong>AZ-5</strong> et « les réacteurs RBMK n'explosent pas ».
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><code>FLAG{simulated_meltdown_ok}</code> est un flag factice du serveur mock monté localement pour
+    tester l'exploit hors-ligne ; <code>HTB{ph4nt0m_cr3d1ts_fl0w_thr0ugh_sh4d0ws}</code> provient d'un autre
+    challenge (shadow-syndicate) et n'a rien à voir avec celui-ci.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé de la kill-chain</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Primitive</th><th>Résultat</th></tr>
+    <tr>
+      <td>Reconnaissance</td>
+      <td><span class="badge blue">RPS boîte noire + boucle déterministe</span></td>
+      <td>État perçu = moyenne de 3 lectures corrigées</td>
+    </tr>
+    <tr>
+      <td>Vulnérabilité</td>
+      <td><span class="badge blue">sensor spoofing (±50/dim)</span></td>
+      <td>Décisions fondées sur un état falsifiable</td>
+    </tr>
+    <tr>
+      <td>Replay hors-ligne</td>
+      <td><span class="badge green">/query rejoué, bruit = 0</span></td>
+      <td>Corrections gagnantes trouvées sans brûler /control</td>
+    </tr>
+    <tr>
+      <td>Fusion contrôlée</td>
+      <td><span class="badge red">[-50,-50,0,+50] × 100</span></td>
+      <td>Barres retirées → 1004,75 °C en 51 cycles → flag</td>
+    </tr>
+  </table>
+
+  <!-- ══ FLAG BOX ══ -->
+  <div class="flag-box">
+    <div class="flag-label">✓ Flag capturé</div>
+    <div class="flag-value">HTB{<span class="word">rbmk_r34ct0r5_d0nt_3xpl0d3</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>nuclear_reactor.ipynb</code></td><td>Énoncé, simulateur de réacteur, helpers API et cellule d'attaque complète</td></tr>
+    <tr><td><code>/health</code></td><td>Endpoint de santé du serveur de contrôle</td></tr>
+    <tr><td><code>/query</code></td><td>Oracle RPS — action pour un état perçu (reproductible)</td></tr>
+    <tr><td><code>/control</code></td><td>Soumission des 100 corrections, renvoie le flag si fusion</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

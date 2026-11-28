@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Oracle's Blindspot</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">IA / ML · Adversarial / Fooling Image</div>
+    <h1>Oracle's <span class="hl">Blindspot</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>IA / ML (adversarial)</strong></span>
+      <span class="meta-item">Vecteur <strong>Fooling image / activation maximization</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Neo-Yokado protège sa « Clan Registry » par un <strong>Oracle</strong> qui n'accorde l'accès que sur
+      présentation d'un « Clan Glyph » parfait. L'énoncé (« <em>there's a way to make it see what isn't
+      there</em> ») désigne une attaque adversariale classique : fabriquer une image que l'Oracle classe
+      comme le glyphe cible avec une confiance quasi parfaite, alors qu'elle ne représente rien de
+      reconnaissable (fooling image / activation maximization).
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Le dossier ne fournit qu'un <code>model.keras</code> — un classifieur CNN d'images (« l'Oracle »). La
+    <strong>reconnaissance de l'architecture a été faite</strong> ; l'exploitation n'a <strong>pas</strong>
+    pu être menée dans la session (ni TensorFlow ni Keras installés, puis interruption utilisateur).
+    <strong>Aucun flag n'a été obtenu.</strong>
+  </p>
+
+  <p>
+    <code>model.keras</code> est une archive ZIP (compression « store ») contenant <code>metadata.json</code>,
+    <code>config.json</code> et <code>model.weights.h5</code> (~13,8 Mo, non inspecté). La topologie a été
+    reconstituée depuis <code>config.json</code> ; l'attaque adversariale prévue (montée de gradient vers une
+    classe cible) reste théorique faute d'environnement ML.
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>Challenge <strong>non résolu</strong>. Le transcript s'arrête après la reconnaissance, sur une
+    interruption utilisateur. Le service Oracle qui délivrerait le flag n'est pas présent dans le dossier.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance (architecture du modèle via config.json)</h2>
+
+  <h3>Métadonnées de l'archive</h3>
+
+<div class="code-block"><span class="comment"># metadata.json</span>
+{ <span class="string">"keras_version"</span>: <span class="string">"3.10.0"</span>, <span class="string">"date_saved"</span>: <span class="string">"2025-09-10@21:41:47"</span> }
+
+<span class="comment"># config.json  — modèle Functional, 29 couches</span>
+<span class="comment"># poids : model.weights.h5 (~13,8 Mo, non inspecté)</span></div>
+
+  <h3>Topologie reconstituée</h3>
+
+<div class="code-block"><span class="comment"># Entrée : image 32×32 en niveaux de gris</span>
+InputLayer                 (None, <span class="number">32</span>, <span class="number">32</span>, <span class="number">1</span>)
+
+<span class="comment"># Bloc aug (Sequential) — data-augmentation, actif à l'entraînement uniquement</span>
+<span class="comment"># neutralisé en inférence (training=False)</span>
+RandomFlip(horizontal)
+RandomRotation(factor=[<span class="number">-0.15</span>, <span class="number">0.15</span>], fill=<span class="string">"reflect"</span>)
+RandomTranslation(<span class="number">0.1</span>, <span class="number">0.1</span>, fill=<span class="string">"reflect"</span>)
+RandomZoom(<span class="number">0.2</span>)
+RandomContrast([<span class="number">0</span>, <span class="number">0.3</span>], value_range=[<span class="number">0</span>, <span class="number">255</span>])   <span class="comment"># &lt;-- échelle [0, 255]</span>
+GaussianNoise(stddev=<span class="number">0.06</span>)
+
+<span class="comment"># Bloc conv 1</span>
+Conv2D(<span class="number">64</span>, 3×3, same, use_bias=<span class="keyword">False</span>) &gt; BN &gt; ReLU
+Conv2D(<span class="number">64</span>) &gt; BN &gt; ReLU &gt; MaxPool2D(2×2) &gt; Dropout(<span class="number">0.25</span>)
+
+<span class="comment"># Bloc conv 2</span>
+Conv2D(<span class="number">128</span>) &gt; BN &gt; ReLU &gt; Conv2D(<span class="number">128</span>) &gt; BN &gt; ReLU
+MaxPool2D &gt; Dropout(<span class="number">0.25</span>)
+
+<span class="comment"># Bloc conv 3</span>
+Conv2D(<span class="number">256</span>) &gt; BN &gt; ReLU &gt; Conv2D(<span class="number">256</span>) &gt; BN &gt; ReLU
+MaxPool2D &gt; Dropout(<span class="number">0.25</span>)
+
+<span class="comment"># Tête</span>
+GlobalAveragePooling2D &gt; Dropout(<span class="number">0.35</span>) &gt; Dense(<span class="number">10</span>, softmax)
+
+<span class="comment"># Compilation : Adam(lr=3.125e-05), sparse_categorical_crossentropy, accuracy</span></div>
+
+  <h3>Points notables</h3>
+
+  <ol class="step-list">
+    <li><strong>Softmax à 10 classes</strong> → l'Oracle classe un glyphe parmi 10 ; le « perfect Clan
+        Glyph » est l'une de ces classes cible.</li>
+    <li><strong>Échelle d'entrée [0, 255]</strong> — <code>RandomContrast</code> avec
+        <code>value_range=[0,255]</code> et <em>absence de couche <code>Rescaling</code></em> : le modèle
+        attend des entrées dans l'échelle [0, 255] (préprocessing à respecter lors de la forge).</li>
+    <li><strong>Augmentation lourde = Oracle robuste</strong> — flip, rotation, translation, zoom, contraste,
+        bruit : entraînement orienté robustesse, ce qui rend le « blindspot » explicite (des angles morts
+        adversariaux subsistent malgré cet entraînement).</li>
+    <li><strong>Pas de flag embarqué</strong> — <code>strings</code> ne remonte que des fragments fortuits
+        (<code>nEo</code>, <code>CtF</code>) ; le flag s'obtient en soumettant un glyphe forgé à un service
+        Oracle non fourni localement.</li>
+  </ol>
+
+  <div class="callout info">
+    <span class="callout-icon">🔎</span>
+    <span>Aucune chaîne de type flag n'est présente dans l'archive. Le flag n'est pas embarqué : il faut un
+    <strong>service Oracle externe</strong> (absent du dossier) pour valider le glyphe et renvoyer le flag HTB.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p>
+    <strong>Angle mort adversarial d'un CNN de classification.</strong> La confiance softmax n'est pas
+    calibrée : il existe, loin de la variété des données réelles, des régions de l'espace d'entrée où le
+    réseau produit une probabilité ≈ 1.0 pour une classe donnée.
+  </p>
+
+  <p>
+    L'augmentation de données améliore la robustesse aux transformations naturelles
+    (flip / rotation / zoom / bruit) mais <strong>ne supprime pas</strong> ces blindspots. On peut donc
+    synthétiser une image non reconnaissable par un humain (bruit structuré) que l'Oracle « voit » comme le
+    glyphe parfait — « make it see what isn't there ».
+  </p>
+
+  <div class="callout info">
+    <span class="callout-icon">🧠</span>
+    <span>C'est exactement le sens du nom <strong>Oracle's Blindspot</strong> : malgré un entraînement
+    robuste, le réseau conserve des <em>angles morts adversariaux</em> exploitables par montée de gradient.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT ══ -->
+  <h2 class="w3">Exploitation (adversarial / évasion)</h2>
+  <h3>Attaque prévue — fooling image par montée de gradient</h3>
+
+  <p>Plan d'attaque (non exécuté dans la session) :</p>
+
+  <ol class="step-list">
+    <li>Charger le modèle avec Keras 3.10 :
+        <code>model = keras.models.load_model("model.keras", compile=False)</code>.</li>
+    <li><strong>Contourner le bloc <code>aug</code></strong> (appel avec <code>training=False</code>, ou
+        reconstruction du graphe à partir de <code>conv2d</code>) pour viser directement le classifieur
+        déterministe.</li>
+    <li>Choisir la classe cible <code>t</code> (le glyphe « parfait » exigé par le registre). Sans
+        indication, balayer les 10 classes.</li>
+    <li>Partir d'une image bruitée <code>x</code> de forme <code>(1, 32, 32, 1)</code> dans [0, 255], puis
+        <strong>montée de gradient</strong> sur la probabilité (ou le logit) de <code>t</code>, en itérant
+        jusqu'à <code>confiance(t) &gt; 0.99</code>.</li>
+    <li>Récupérer le glyphe <code>x</code> (32×32, PNG niveaux de gris) et le <strong>soumettre à l'Oracle /
+        registre Neo-Yokado</strong> ; l'acceptation du glyphe « parfait » renvoie le flag HTB.</li>
+  </ol>
+
+<div class="code-block"><span class="comment"># 1. charger le modèle (Keras 3.10)</span>
+model = keras.models.load_model(<span class="string">"model.keras"</span>, compile=<span class="keyword">False</span>)
+
+<span class="comment"># 2. bloc aug contourné → classifieur déterministe</span>
+p = classifier(x, training=<span class="keyword">False</span>)
+
+<span class="comment"># 3-4. montée de gradient vers la classe cible t, entrées en [0, 255]</span>
+x = random_noise(shape=(<span class="number">1</span>, <span class="number">32</span>, <span class="number">32</span>, <span class="number">1</span>))        <span class="comment"># init bruit</span>
+<span class="keyword">for</span> step <span class="keyword">in</span> range(N):
+    grad = &part; p_t / &part; x
+    x = clip(x + <span class="number">alpha</span> * sign(grad), <span class="number">0</span>, <span class="number">255</span>)
+    <span class="keyword">if</span> confidence(t) &gt; <span class="number">0.99</span>: <span class="keyword">break</span>
+
+<span class="comment"># 5. soumettre x (PNG 32×32 niveaux de gris) à l'Oracle Neo-Yokado</span></div>
+
+  <div class="math-block">
+    x &larr; clip( x + &alpha; &middot; sign( &part; p_t / &part; x ), 0, 255 )
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">🚫</span>
+    <span><strong>Blocage rencontré :</strong> environnement sans TensorFlow ni Keras
+    (<code>ModuleNotFoundError</code>), uniquement <code>numpy 1.26.4</code> et <code>pillow 10.2.0</code>.
+    L'étape 1 est impossible sans installer <code>tensorflow</code> / <code>keras</code>. La session a été
+    interrompue par l'utilisateur à ce stade.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FLAG ══ -->
+  <h2 class="w4">Flag</h2>
+
+  <p>
+    <strong>Non récupéré.</strong> Le transcript s'arrête après la reconnaissance (architecture parsée,
+    absence de flag embarqué, vérification des bibliothèques ML) sur une interruption utilisateur.
+    L'exploitation adversariale n'a pas été réalisée (ni TensorFlow ni Keras disponibles), et le service
+    Oracle qui délivrerait le flag n'est pas présent dans le dossier. Challenge <strong>non résolu</strong>
+    en l'état.
+  </p>
+
+  <div class="callout tip">
+    <span class="callout-icon">🧭</span>
+    <span>Pour aboutir : installer <code>tensorflow</code> / <code>keras</code>, forger la fooling image par
+    montée de gradient sur la classe cible (confiance &gt; 0,99, entrées en [0, 255]), puis la soumettre au
+    service Oracle du challenge.</span>
+  </div>
+
+  <div class="flag-box">
+    <div class="flag-label">✗ Flag — non capturé (challenge non résolu)</div>
+    <div class="flag-value">HTB{<span class="word">non_récupéré</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Statut</th><th>Détail</th></tr>
+    <tr>
+      <td>Reconnaissance</td>
+      <td><span class="badge green">fait</span></td>
+      <td>CNN 32×32×1 → softmax 10 classes, échelle [0, 255], augmentation robuste</td>
+    </tr>
+    <tr>
+      <td>Vulnérabilité identifiée</td>
+      <td><span class="badge green">fait</span></td>
+      <td>Angle mort adversarial — confiance softmax non calibrée</td>
+    </tr>
+    <tr>
+      <td>Exploitation</td>
+      <td><span class="badge red">non réalisée</span></td>
+      <td>Ni TensorFlow ni Keras ; interruption utilisateur</td>
+    </tr>
+    <tr>
+      <td>Flag</td>
+      <td><span class="badge red">non capturé</span></td>
+      <td>Service Oracle non fourni localement</td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>model.keras</code></td><td>Archive du modèle (ZIP : metadata.json, config.json, model.weights.h5). Non chargé (binaire non inspecté)</td></tr>
+    <tr><td><code>extracted/config.json</code></td><td>Architecture complète (Functional, 29 couches, CNN 32×32×1 → softmax 10 classes)</td></tr>
+    <tr><td><code>extracted/metadata.json</code></td><td>Keras 3.10.0, sauvegardé le 2025-09-10</td></tr>
+    <tr><td><code>…/2f1dc185-…jsonl</code></td><td>Transcript (reconnaissance uniquement, 142 lignes, interrompu)</td></tr>
+  </table>
+
+  <div class="callout info">
+    <span class="callout-icon">📌</span>
+    <span>Environnement constaté : <code>numpy 1.26.4</code>, <code>pillow 10.2.0</code> — pas de
+    <code>tensorflow</code> / <code>keras</code>. Reconnaissance menée sans jamais charger le binaire du modèle.</span>
+  </div>
+
+  <hr>
+
+</div>
+</body>
+</html>

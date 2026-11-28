@@ -1,0 +1,8 @@
+# Repo de writeups : on ne versionne QUE les writeups (md + html) + le README.
+# Les artefacts lourds (APK, dumps mémoire, modèles, venvs, archives…) restent locaux.
+*
+!*/
+!/.gitignore
+!/README.md
+!**/writeup.md
+!**/writeup.html

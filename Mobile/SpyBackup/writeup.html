@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — SpyBackup</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">Mobile / Forensics · Android</div>
+    <h1>Spy<span class="hl">Backup</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>CTF</strong></span>
+      <span class="meta-item">Category <strong>mobile / forensics Android</strong></span>
+      <span class="meta-item">Cible <strong>com.ctf.spybackup</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Le challenge fournit l'image d'un système de fichiers Android (arborescence <em>data/</em> + <em>sdcard/</em>,
+      dossier <strong>android_artifacts/</strong>). Il faut repérer le spyware <strong>com.ctf.spybackup</strong>,
+      comprendre son mécanisme d'exfiltration, puis répondre à : <em>« What is the timestamp of the last successful
+      exfiltration? (Format: YYYY-MM-DDTHH:MM:SSZ) »</em>. Le candidat le mieux étayé est
+      <strong>2025-12-21T07:27:59Z</strong> — <strong>NON validé</strong> (voir la section Flag).
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Le spyware <code>com.ctf.spybackup</code> est un service qui collecte SMS, appels, contacts, localisations et
+    notifications, les empaquette dans une base SQLite, l'encode en Base64 et la POST vers un C2. L'analyse montre que
+    le challenge dissémine <strong>plusieurs copies de la base avec des jeux de données différents</strong>, dont des
+    leurres, ce qui rend la question piégeuse : le « dernier exfil réussi » dépend de la base considérée.
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><strong>État : non résolu / non validé.</strong> Tous les timestamps candidats extraits des artefacts ont été
+    soumis en session et rejetés. Ce writeup documente l'analyse complète et classe les candidats par niveau de preuve.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance</h2>
+
+  <h3>Arborescence utile</h3>
+
+  <ul class="step-list">
+    <li>APK du spyware : <code>data/app/com.ctf.spybackup-cM3ae7q8DgbKtddJlSgCjg==/base.apk</code> (~8 Mo, 4 DEX, libs
+        natives arm64/armeabi-v7a/x86/x86_64).</li>
+    <li>Données privées de l'app : <code>data/data/com.ctf.spybackup/</code> et
+        <code>data/user/0/com.ctf.spybackup/</code> (mêmes fichiers).</li>
+    <li>Identité de l'app dans <code>data/system/packages.list</code> : <code>com.ctf.spybackup 10116</code> →
+        <strong>uid 10116</strong>.</li>
+    <li>Identifiants d'appareil : SSAID (<code>settings_ssaid.xml</code>, uid 10116) <code>1b056493c8f157c2</code> ;
+        android_id (<code>settings_secure.xml</code>) <code>e733d68914a84a1c</code>.</li>
+  </ul>
+
+  <h3>Comportement de ExfilWorker.doWork()</h3>
+
+  <p>Rétro-ingénierie de l'APK (androguard) :</p>
+
+  <ol class="step-list">
+    <li>lit <code>databases/data.db</code> ;</li>
+    <li>récupère l'identifiant d'appareil ;</li>
+    <li>recopie la base dans <code>files/captures/{deviceId}.db</code> ;</li>
+    <li>encode la base en Base64 ;</li>
+    <li>construit un JSON <code>{device_id, timestamp, data_b64, notes}</code> ;</li>
+    <li>POST vers l'URL C2 ;</li>
+    <li>journalise le résultat dans la table <code>exfil</code>.</li>
+  </ol>
+
+  <p>
+    Classes clés : <code>Config</code>, <code>ConfigManager</code> (valeurs leurres en dur :
+    <code>https://fake-domain.com/upload</code>, intervalle 10 s), <code>SecurityLib</code> (appels natifs),
+    <code>BootReceiver</code> (reprogramme l'exfil au <code>BOOT_COMPLETED</code>),
+    <code>SpyNotificationService</code> (capture les notifications).
+  </p>
+
+  <h3>Strings natives chiffrées (lib/x86_64/libspybackup.so)</h3>
+
+  <p>La vraie configuration C2 est cachée en XOR dans la lib native, pas dans <code>ConfigManager</code>.</p>
+
+<div class="code-block"><span class="comment"># Déchiffrement XOR des strings natives</span>
+Clé XOR     @ <span class="number">0x14440</span>          : 42 13 37 99
+URL C2      @ <span class="number">0x14450</span> (28 o)   &rarr; <span class="string">https://spybackup.htb/upload</span>
+User-Agent  @ <span class="number">0x14470</span> (20 o)   &rarr; <span class="string">AndroidSpyClient/1.0</span>
+Nom tâche   @ <span class="number">0x14484</span> (8 o)    &rarr; <span class="string">exfil-db</span></div>
+
+  <div class="callout tip">
+    <span class="callout-icon">🔑</span>
+    <span>L'URL réelle <code>https://spybackup.htb/upload</code> sert de discriminant : <strong>seule une base dont la
+    table <code>exfil</code> contient cette URL dans sa colonne <code>endpoint</code> reflète une exfiltration réelle</strong>
+    vers le C2.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ ANALYSE ══ -->
+  <h2 class="w2">Analyse des artefacts</h2>
+
+  <p>
+    Quatre copies de la base, toutes avec une table <code>exfil</code> mais <strong>deux schémas distincts</strong>
+    (présence ou non de la colonne <code>endpoint</code>).
+  </p>
+
+  <table class="summary-table">
+    <tr><th>Base</th><th>SQLite</th><th>Schéma exfil</th><th>SUCCESS</th><th>Dernier SUCCESS</th><th>Nature</th></tr>
+    <tr>
+      <td><code>data/data/.../databases/data.db</code> (= <code>data/user/0/...</code>)</td>
+      <td>3.46.1 (non-Android)</td>
+      <td><strong>sans</strong> <code>endpoint</code></td>
+      <td>4</td>
+      <td>2026-01-26T17:44:27Z</td>
+      <td><span class="badge red">Leurre seedé</span> (données 2026-01)</td>
+    </tr>
+    <tr>
+      <td><code>sdcard/.../files/captures/633bdb66a477f272.db</code></td>
+      <td>—</td>
+      <td><strong>sans</strong> <code>endpoint</code></td>
+      <td>4</td>
+      <td>2026-01-26T17:44:27Z</td>
+      <td><span class="badge red">Copie du leurre</span></td>
+    </tr>
+    <tr>
+      <td><code>data/media/0/.../files/captures/633bdb66a477f272.db</code></td>
+      <td>3.45.3</td>
+      <td><strong>avec</strong> <code>endpoint = https://spybackup.htb/upload</code></td>
+      <td>3</td>
+      <td>2025-12-21T07:27:59Z</td>
+      <td><span class="badge green">Log réel</span> (appareil attaquant 633bdb…)</td>
+    </tr>
+    <tr>
+      <td><code>data/media/0/.../files/captures/1b056493c8f157c2.db</code></td>
+      <td>3.22.0 (Android natif)</td>
+      <td><strong>avec</strong> <code>endpoint</code></td>
+      <td><strong>0</strong></td>
+      <td>— (22 × <code>FAILED_EXCEPTION</code>)</td>
+      <td><span class="badge blue">Appareil victime</span> (SSAID 1b056493…)</td>
+    </tr>
+  </table>
+
+  <h3>Détail des tables exfil réelles</h3>
+
+<div class="code-block"><span class="comment"># 633bdb66a477f272.db (média) — endpoint = https://spybackup.htb/upload</span>
+SUCCESS         2025-12-20T01:16:59Z
+SUCCESS         2025-12-20T04:38:59Z
+SUCCESS         2025-12-21T07:27:59Z   <span class="comment">&lt;-- dernier SUCCESS</span>
+FAILED_TIMEOUT  2025-12-19T10:29:59Z
+FAILED_404      2025-12-19T10:52:59Z
+
+<span class="comment"># 1b056493c8f157c2.db (victime) — aucun succès</span>
+22 × FAILED_EXCEPTION   2025-12-21T12:05:21Z &rarr; 2025-12-21T12:08:52Z</div>
+
+  <h3>Croisement forensique</h3>
+
+  <ul class="step-list">
+    <li>Le fichier <code>1b056493c8f157c2.db</code> porte le <strong>SSAID de l'appareil dumpé</strong> → c'est la base
+        de la <strong>victime</strong>. Sur la victime, <strong>toutes</strong> les exfiltrations ont échoué.</li>
+    <li><code>633bdb66a477f272.db</code> n'est ni le SSAID ni l'android_id de la victime → base d'un <strong>autre
+        appareil</strong> (banc de test de l'attaquant), où l'exfil vers le vrai C2 a réussi.</li>
+    <li>Le <code>data.db</code> principal et sa copie <code>sdcard/…/633bdb…</code> emploient un <strong>schéma sans
+        colonne <code>endpoint</code></strong> (<code>grep spybackup.htb</code> = 0 occurrence) et des dates
+        <strong>janvier 2026</strong> : données de garnissage (leurres) injectées par l'auteur du challenge.</li>
+  </ul>
+
+  <h3>Sources OS corroborantes (victime)</h3>
+
+  <ul class="step-list">
+    <li>WorkManager <code>no_backup/androidx.work.workdb</code> : un seul WorkSpec
+        <code>com.ctf.spybackup.ExfilWorker</code>, état <strong>ENQUEUED (0)</strong>,
+        <code>last_enqueue_time = 2025-12-21T12:09:02Z</code>. Jamais passé à <code>SUCCEEDED</code> → cohérent avec 0
+        exfil réussi côté victime.</li>
+    <li><code>Preference.last_force_stop_ms = 1766318721043</code> → <strong>2025-12-21T12:05:21Z</strong> (app
+        force-stop, exactement le 1er <code>FAILED_EXCEPTION</code>).</li>
+    <li><code>data/system/appops.xml</code> (uid 10116) : op 45, <code>t = 1766318722089</code> →
+        <strong>2025-12-21T12:05:22Z</strong>.</li>
+    <li><code>data/system/usagestats/0/daily/</code> : bucket <code>2025-12-21T12:05:12Z</code>, référence
+        <code>com.ctf.spybackup.MainActivity</code>.</li>
+    <li><code>data/system/netstats/</code> : <strong>vide</strong> (aucune stat réseau par uid exploitable).</li>
+    <li><code>data.db-journal</code> : 0 octet ; aucun enregistrement <code>SUCCESS</code> supplémentaire caché en
+        freelist/journal.</li>
+  </ul>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Toute l'activité réelle sur la victime se concentre le <strong>2025-12-21 entre 12:05 et 12:09</strong>,
+    uniquement en <strong>échec</strong>.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXTRACTION ══ -->
+  <h2 class="w3">Extraction du flag</h2>
+
+  <p>Interprétations possibles de « dernier exfil réussi », par niveau de preuve :</p>
+
+  <ol class="step-list">
+    <li><strong>Dernier SUCCESS avec le vrai endpoint C2</strong> (<code>633bdb66a477f272.db</code> média, colonne
+        <code>endpoint = https://spybackup.htb/upload</code>, confirmé par la string native déchiffrée) →
+        <strong>2025-12-21T07:27:59Z</strong>. C'est le candidat le plus défendable : c'est la seule base journalisant
+        des POST réellement aboutis vers le C2 réel.</li>
+    <li>Dernier SUCCESS de la base principale <code>data.db</code> (schéma sans endpoint, 2026-01) →
+        <code>2026-01-26T17:44:27Z</code>. Écarté : données de leurre, pas d'endpoint.</li>
+    <li>Côté victime (SSAID <code>1b056493…</code>) → <strong>aucun</strong> exfil réussi (tout en
+        <code>FAILED_EXCEPTION</code>).</li>
+  </ol>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>En session, les candidats 1 et 2, les autres SUCCESS (<code>2026-01-24/25</code>) et les dates de
+    modification de fichiers ont <strong>tous été soumis et rejetés</strong> par l'utilisateur.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FICHIERS ══ -->
+  <h2 class="w4">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr>
+      <td><code>data/app/com.ctf.spybackup-…/base.apk</code></td>
+      <td>APK du spyware (<code>lib/*/libspybackup.so</code> contient la config C2 XOR)</td>
+    </tr>
+    <tr>
+      <td><code>data/data/com.ctf.spybackup/databases/data.db</code></td>
+      <td>Base principale, <strong>leurre</strong> (SUCCESS 2026-01, sans endpoint)</td>
+    </tr>
+    <tr>
+      <td><code>data/media/0/…/files/captures/633bdb66a477f272.db</code></td>
+      <td><strong>Log d'exfil réel</strong> vers le C2 (dernier SUCCESS <code>2025-12-21T07:27:59Z</code>)</td>
+    </tr>
+    <tr>
+      <td><code>data/media/0/…/files/captures/1b056493c8f157c2.db</code></td>
+      <td>Base de la <strong>victime</strong> (SSAID), 22 <code>FAILED_EXCEPTION</code>, aucun succès</td>
+    </tr>
+    <tr>
+      <td><code>data/user/0/…/no_backup/androidx.work.workdb</code></td>
+      <td>WorkManager : <code>ExfilWorker</code> ENQUEUED, <code>last_force_stop_ms = 2025-12-21T12:05:21Z</code></td>
+    </tr>
+    <tr>
+      <td><code>data/system/packages.list</code></td>
+      <td>uid 10116 du spyware</td>
+    </tr>
+    <tr>
+      <td><code>data/system/users/0/settings_ssaid.xml</code></td>
+      <td>SSAID <code>1b056493c8f157c2</code> (lien avec la base victime)</td>
+    </tr>
+    <tr>
+      <td><code>data/system/appops.xml</code>, <code>data/system/usagestats/0/</code></td>
+      <td>Corroboration temporelle (activité 2025-12-21 12:05)</td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FLAG ══ -->
+  <div class="flag-box">
+    <div class="flag-label">⚠ Flag candidat — NON validé</div>
+    <div class="flag-value"><span class="word">2025-12-21T07:27:59Z</span></div>
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">🚩</span>
+    <span><strong>Challenge NON résolu / NON validé.</strong> Aucun des timestamps extractibles des artefacts (tables
+    <code>exfil</code> des 4 bases, WorkManager, appops, usagestats, dates de modification) n'a été accepté comme
+    réponse lors des essais. Le candidat ci-dessus est retenu car c'est le seul « SUCCESS » tracé vers le véritable C2
+    (<code>https://spybackup.htb/upload</code>, déchiffré depuis <code>libspybackup.so</code>), mais il n'est pas
+    confirmé. Si la réponse attendue n'est aucun de ces timestamps, elle dépend très probablement d'une source non
+    fournie dans le dump (p. ex. logs côté serveur C2) ou d'une convention spécifique à la plateforme du challenge.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé</h2>
+
+  <table class="summary-table">
+    <tr><th>Source</th><th>Nature</th><th>Dernier SUCCESS / statut</th></tr>
+    <tr>
+      <td><code>data.db</code> (+ copie sdcard)</td>
+      <td><span class="badge red">Leurre seedé</span></td>
+      <td>2026-01-26T17:44:27Z — sans endpoint, écarté</td>
+    </tr>
+    <tr>
+      <td><code>633bdb…db</code> (média)</td>
+      <td><span class="badge green">Log réel C2</span></td>
+      <td>2025-12-21T07:27:59Z — candidat le mieux étayé</td>
+    </tr>
+    <tr>
+      <td><code>1b056493…db</code> (victime)</td>
+      <td><span class="badge blue">Appareil victime</span></td>
+      <td>Aucun succès — 22 × FAILED_EXCEPTION</td>
+    </tr>
+    <tr>
+      <td>Flag soumis</td>
+      <td><span class="badge red">Non validé</span></td>
+      <td>Tous les candidats rejetés en session</td>
+    </tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

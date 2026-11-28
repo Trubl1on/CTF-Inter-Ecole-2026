@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Leaked</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">Forensics · Memory Analysis</div>
+    <h1>Leak<span class="hl">ed</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>Forensics</strong></span>
+      <span class="meta-item">Vecteur <strong>Analyse d'un dump mémoire Linux (Volatility 2)</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Un serveur Ubuntu a été compromis après qu'un compte ait été retrouvé dans une fuite de données
+      (« leaked »). On dispose d'un dump mémoire physique (<code>memory.dmp</code>) et du profil Volatility 2
+      correspondant. L'instance distante pose 6 questions sur l'intrusion ; répondre correctement aux six
+      (dont le md5 du malware) révèle le flag. L'analyse mémoire met en évidence une connexion SSH de
+      l'utilisateur <code>developer</code>, puis le lancement d'un reverse shell x64 au nom aléatoire se
+      connectant à un C2.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Le challenge est une <strong>analyse mémoire forensique</strong> d'une machine Linux. Le dump a été pris
+    avec <strong>LiME</strong> ; chargé dans Volatility 2 avec le profil fourni, il révèle la kill-chain
+    complète : un login SSH de <code>developer</code> (credentials fuités), puis l'exécution d'un
+    <strong>reverse shell</strong> x64 au nom aléatoire qui ouvre une connexion sortante vers un serveur C2.
+  </p>
+
+  <p>
+    Il n'y a pas de flag « caché » dans le dump : il faut répondre aux <strong>6 questions</strong> posées par
+    l'instance distante. La sixième réclame le <strong>md5 du binaire malveillant</strong>, ce qui impose de
+    récupérer le fichier réel depuis le page cache. La bonne réponse déclenche l'affichage du flag.
+  </p>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Le thème colle au scénario : des <strong>credentials fuités</strong> ouvrent la porte SSH, d'où le
+    nom du flag <strong>wh0_l34k3d_th3_cr3ds</strong> (« qui a fuité les creds ? »).</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance</h2>
+  <h3>Identification du dump & du profil</h3>
+
+  <ol class="step-list">
+    <li><code>file memory.dmp</code> → <strong>ELF 64-bit LSB core file, x86-64</strong> : image mémoire d'une
+        machine Linux.</li>
+    <li>Profil fourni : <code>Ubuntu_4.15.0-184-generic_profile.zip</code> contenant <code>module.dwarf</code>
+        + <code>System.map-4.15.0-184-generic</code>.</li>
+    <li>Placé dans <code>volatility/plugins/overlays/linux/</code>, il apparaît sous le nom
+        <strong>LinuxUbuntu_4_15_0-184-generic_profilex64</strong>.</li>
+    <li><code>linux_banner</code> confirme : <code>Ubuntu 4.15.0-184-generic</code> (kernel #194, snapshot du
+        2022-12-08). Dump pris avec <strong>LiME</strong> (<code>/home/developer/LiME</code>), hostname
+        <code>ubuntuserver</code>.</li>
+  </ol>
+
+  <p>Toutes les commandes suivent la forme :</p>
+
+<div class="code-block">vol.py -f memory.dmp --profile=LinuxUbuntu_4_15_0-184-generic_profilex64 <span class="comment">&lt;plugin&gt;</span></div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ ANALYSE ══ -->
+  <h2 class="w2">Analyse — plugins Volatility</h2>
+  <h3>Artefacts collectés</h3>
+
+  <table class="summary-table">
+    <tr><th>Plugin</th><th>Artefact trouvé</th></tr>
+    <tr>
+      <td><code>linux_pslist</code> / <code>linux_pstree</code></td>
+      <td>Processus suspect <strong>jN8ziHXGE</strong> (nom aléatoire), <strong>PID 1521</strong>, parent
+          <code>bash</code> (1440), uid 1000 (<code>developer</code>). Création : 15:22:29 UTC.</td>
+    </tr>
+    <tr>
+      <td><code>linux_bash</code></td>
+      <td>Historique du shell : <code>pwd</code>, <code>ls</code>, puis <strong>./jN8ziHXGE</strong> exécuté à
+          <strong>15:22:03 UTC</strong>.</td>
+    </tr>
+    <tr>
+      <td><code>linux_netstat</code> / <code>linux_lsof</code></td>
+      <td>Connexion sortante <span class="badge red">ESTABLISHED</span>
+          <code>192.168.1.5:39112 → 77.74.198.52:4444</code> (reverse shell).</td>
+    </tr>
+    <tr>
+      <td><code>linux_ifconfig</code></td>
+      <td>Interface <strong>enp0s3</strong> = <code>192.168.1.5</code>.</td>
+    </tr>
+    <tr>
+      <td><code>linux_proc_maps</code> / <code>strings</code> sur la VMA</td>
+      <td>Shellcode statique type msfvenom <code>shell_reverse_tcp</code> x64.</td>
+    </tr>
+    <tr>
+      <td><code>linux_find_file</code></td>
+      <td>Récupération du binaire réel (250 octets) depuis le page cache pour hasher le vrai fichier.</td>
+    </tr>
+    <tr>
+      <td>auth.log (extrait mémoire)</td>
+      <td>Login SSH de <code>developer</code> accepté par mot de passe depuis <strong>192.168.1.30</strong>
+          → cohérent avec l'énoncé « credentials fuités ».</td>
+    </tr>
+  </table>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>Attention à l'horodatage de la Q4 : l'exécution retenue est <strong>15:22:03 UTC</strong>
+    (commande dans l'historique bash), et <em>non</em> la création du process <code>15:22:29</code>.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT / RÉPONSES ══ -->
+  <h2 class="w3">Extraction du flag — les 6 questions</h2>
+  <h3>Réponses issues des artefacts</h3>
+
+  <p>L'instance pose 6 questions, résolues avec les artefacts ci-dessus :</p>
+
+  <table class="summary-table">
+    <tr><th>#</th><th>Question</th><th>Réponse</th></tr>
+    <tr><td>1</td><td>Utilisateur + date/heure de login (UTC)</td><td><code>developer 2022-12-08 15:21</code></td></tr>
+    <tr><td>2</td><td>IP de l'interface <code>enp0s3</code></td><td><code>192.168.1.5</code></td></tr>
+    <tr><td>3</td><td>PID du process suspect</td><td><code>1521</code></td></tr>
+    <tr><td>4</td><td>Heure d'exécution du malware (UTC)</td><td><code>15:22:03</code> <span class="badge red">pas 15:22:29</span></td></tr>
+    <tr><td>5</td><td>IP:PORT du C2</td><td><code>77.74.198.52:4444</code></td></tr>
+    <tr><td>6</td><td>md5sum du malware</td><td><code>853bcc7d0867474ce3ab28ecb9756276</code></td></tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ Q6 — récup binaire ══ -->
+  <h2 class="w4">Récupération du binaire & md5 (Q6)</h2>
+  <h3>Extraction depuis le page cache</h3>
+
+  <p>Pour la Q6, le fichier est extrait du cache mémoire puis hashé :</p>
+
+<div class="code-block"><span class="comment"># 1. récupérer l'inode du fichier dans le cache</span>
+linux_find_file -F /home/developer/jN8ziHXGE
+
+<span class="comment"># 2. écrire le contenu de l'inode vers un fichier local</span>
+linux_find_file -i <span class="number">&lt;inode&gt;</span> -O jN8ziHXGE.file
+
+<span class="comment"># 3. calculer le md5 du vrai binaire</span>
+md5sum jN8ziHXGE.file
+<span class="comment"># → 853bcc7d0867474ce3ab28ecb9756276</span></div>
+
+  <p>
+    SHA256 du binaire :
+    <code>a8a037792b3f1d2a9bd0dba47be618631d4c015ec2fd488bc88cca5f326bfc23</code>.
+  </p>
+
+  <p>La bonne réponse à la 6<sup>e</sup> question déclenche l'affichage du flag :</p>
+
+<div class="code-block">[+] Here is the flag: <span class="string">HTB{wh0_l34k3d_th3_cr3ds!!!!?}</span></div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé de la kill-chain</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Artefact</th><th>Résultat</th></tr>
+    <tr>
+      <td>Accès initial</td>
+      <td><span class="badge blue">auth.log — SSH</span></td>
+      <td><code>developer</code> loggé par mot de passe (creds fuités) depuis 192.168.1.30</td>
+    </tr>
+    <tr>
+      <td>Exécution</td>
+      <td><span class="badge blue">linux_bash / linux_pslist</span></td>
+      <td><code>./jN8ziHXGE</code> (PID 1521) lancé à 15:22:03 UTC</td>
+    </tr>
+    <tr>
+      <td>Command & Control</td>
+      <td><span class="badge blue">linux_netstat</span></td>
+      <td>Reverse shell x64 → <code>77.74.198.52:4444</code></td>
+    </tr>
+    <tr>
+      <td>Attribution</td>
+      <td><span class="badge blue">linux_find_file + md5</span></td>
+      <td>Binaire extrait → <code>853bcc7d0867474ce3ab28ecb9756276</code></td>
+    </tr>
+  </table>
+
+  <!-- ══ FLAG ══ -->
+  <div class="flag-box">
+    <div class="flag-label">✓ Flag capturé</div>
+    <div class="flag-value">HTB{<span class="word">wh0_l34k3d_th3_cr3ds!!!!?</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>memory.dmp</code></td><td>Dump mémoire (ELF core, Ubuntu 4.15.0-184) pris avec LiME</td></tr>
+    <tr><td><code>Ubuntu_4.15.0-184-generic_profile.zip</code></td><td>Profil Volatility 2 (<code>module.dwarf</code> + <code>System.map</code>)</td></tr>
+    <tr><td><code>/home/developer/jN8ziHXGE</code></td><td>Binaire extrait : reverse shell x64 → <code>77.74.198.52:4444</code></td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

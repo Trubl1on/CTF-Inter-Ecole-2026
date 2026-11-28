@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Twisted Cloud</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">Crypto · PRNG Mersenne Twister</div>
+    <h1>Twisted <span class="hl">Cloud</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>Crypto</strong></span>
+      <span class="meta-item">Vecteur <strong>Seed MT brute-forçable</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Challenge web PHP 7.1 de type « cloud drive » (register / login / upload d'images / page
+      <code>/show</code>). L'application seede le PRNG PHP (Mersenne Twister) avec une valeur tirée dans un
+      espace restreint, puis génère le mot de passe admin <strong>et</strong> le nom du fichier avatar à
+      partir du même état. Le nombre de l'avatar étant exposé publiquement, on brute-force le seed pour
+      rejouer les tirages précédents et reconstituer le mot de passe de <code>HTBAdministrator</code>.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    L'application seede le PRNG PHP (Mersenne Twister) avec une valeur tirée dans un espace restreint
+    (<code>mt_srand(mt_rand(0, 0x13333337))</code>), puis génère le mot de passe admin (10 appels
+    <code>mt_rand()</code>) <strong>et</strong> le nom du fichier avatar (<code>avatar_&lt;N&gt;.jpg</code>,
+    1 appel <code>mt_rand()</code>) à partir du même état. Le nombre <code>N</code> étant exposé
+    publiquement dans le nom de l'avatar, on brute-force le seed (~322 M valeurs) pour rejouer les 10 appels
+    précédents et reconstituer le mot de passe de <code>HTBAdministrator</code>.
+  </p>
+
+  <ol class="step-list">
+    <li><strong>PRNG prédictible</strong> — le seed du Mersenne Twister est tiré dans
+        <code>[0, 0x13333337]</code> (≈ 322 millions), assez petit pour un brute-force exhaustif.</li>
+    <li><strong>État partagé</strong> — mot de passe admin et nom d'avatar proviennent de la même séquence
+        <code>mt_rand()</code> : l'avatar (11e tirage) est public et fuit l'état, permettant de rejouer les
+        10 tirages précédents (le mot de passe).</li>
+  </ol>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance</h2>
+
+  <p>
+    Artefacts fournis : code source PHP complet (<code>challenge/</code>), <code>Dockerfile</code>,
+    <code>entrypoint.sh</code>, <code>flag.txt</code>. L'app est un mini-framework MVC (routeur, modèles,
+    contrôleurs) de type « cloud drive » : register / login / upload d'images / page <code>/show</code>.
+    Instance Docker locale sur <code>http://localhost:1337</code>.
+  </p>
+
+  <h3>Bloc d'init (challenge/index.php)</h3>
+
+  <p>Observations clés dans <code>challenge/index.php</code> (bloc d'init exécuté une fois par session) :</p>
+
+<div class="code-block"><span class="keyword">mt_srand</span>(<span class="keyword">mt_rand</span>(<span class="number">0</span>, <span class="number">0x13333337</span>));   <span class="comment">// seed dans un intervalle borné</span>
+<span class="keyword">initialize_admin_user</span>();            <span class="comment">// 10x mt_rand() % 62  -> mot de passe admin (10 chars)</span>
+<span class="keyword">create_default_avatar</span>();            <span class="comment">// 1x mt_rand()        -> uploads/avatar_&lt;N&gt;.jpg</span></div>
+
+  <p>
+    Et dans <code>challenge/views/show.php</code> : si
+    <code>$_SESSION['username'] == 'HTBAdministrator'</code>, la page affiche le contenu de
+    <code>/flag.txt</code>. Le but est donc de se connecter en admin.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p><strong>PRNG prédictible / seed brute-forçable.</strong> Deux faiblesses combinées :</p>
+
+  <ol class="step-list">
+    <li>Le seed du Mersenne Twister est tiré dans <code>[0, 0x13333337]</code> (≈ 322 millions) — assez
+        petit pour un brute-force exhaustif.</li>
+    <li>Le mot de passe admin et le nom de l'avatar proviennent de la <strong>même séquence</strong>
+        <code>mt_rand()</code> : l'avatar (11e tirage) est public et fuit l'état, ce qui permet de rejouer
+        les 10 tirages précédents (le mot de passe).</li>
+  </ol>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>À noter : le mot de passe utilise <code>mt_rand() % 62</code>, ce qui n'est <strong>pas</strong>
+    équivalent à <code>mt_rand(0, 61)</code>. L'outil classique <code>php_mt_seed</code> attend des appels
+    <code>mt_rand(min,max)</code> (scaling interne de PHP) et ne pouvait donc pas être utilisé tel quel —
+    d'où l'écriture d'un brute-forcer dédié.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT ══ -->
+  <h2 class="w3">Exploitation</h2>
+  <h3>Scénario de bout en bout</h3>
+
+  <ol class="step-list">
+    <li><strong>Register</strong> un compte quelconque → l'avatar <code>avatar_&lt;N&gt;.jpg</code> est
+        assigné (via <code>set_default_avatar</code>).</li>
+    <li><strong>Login</strong>, visiter <code>/show</code> → lire <code>N</code> dans le nom de fichier de
+        l'avatar.</li>
+    <li><strong>Brute-force</strong> du seed avec le programme C maison (<code>solve_seed.c</code>, OpenMP) :
+        réimplémente le MT de PHP 7.1+ (<code>mt_rand()</code> renvoie 31 bits : <code>y &gt;&gt; 1</code>) ;
+        pour chaque seed <code>0..0x13333337</code> : 10 <code>mt_rand()</code> ignorés + 1
+        <code>mt_rand()</code> comparé à <code>N</code> ; au match : re-seed, rejoue les 10 tirages avec
+        <code>% 62</code> sur le charset pour reconstruire le mot de passe.</li>
+    <li><strong>Login</strong> <code>HTBAdministrator</code> / <code>&lt;mot_de_passe&gt;</code> puis visiter
+        <code>/show</code> pour lire <code>/flag.txt</code>.</li>
+  </ol>
+
+<div class="code-block"><span class="keyword">gcc</span> -O3 -fopenmp -march=native -o solve_seed solve_seed.c
+./solve_seed &lt;N&gt;   <span class="comment"># N = nombre du fichier avatar_&lt;N&gt;.jpg</span></div>
+
+  <div class="callout info">
+    <span class="callout-icon">🧪</span>
+    <span><strong>Validation locale</strong> (test vector reproduit à l'identique de la sortie PHP) : avatar
+    <code>1278922510</code> → seed <code>12345</code> → mot de passe <code>basIc2fjWX</code>. Le fichier
+    <code>php_mt_seed/flag.php</code> sert de banc de test (<code>mt_srand(0xc1a7929d)</code> →
+    <code>Admin password: basIc2fjWX</code>) confirmant que l'implémentation MT du brute-forcer est
+    correcte.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FLAG ══ -->
+  <h2 class="w4">Flag</h2>
+
+  <p>
+    <strong>Flag : non capturé.</strong> La méthode est complète et validée localement (le brute-forcer
+    reproduit exactement le mot de passe généré par PHP), mais aucune instance live n'a été attaquée dans la
+    session. Le <code>flag.txt</code> du dépôt ne contient que le placeholder
+    <code>HTB{fake_flag_for_testing}</code>, et aucun vrai flag <code>HTB{...}</code> n'apparaît dans le
+    transcript. Sur l'instance réelle, le flag s'obtient en se connectant en <code>HTBAdministrator</code>
+    (mot de passe reconstruit par brute-force) puis en chargeant <code>/show</code>, qui fait
+    <code>file_get_contents("/flag.txt")</code>.
+  </p>
+
+  <div class="flag-box">
+    <div class="flag-label">✗ Flag non capturé — placeholder du dépôt</div>
+    <div class="flag-value">HTB{<span class="word">fake_flag_for_testing</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Primitive</th><th>Résultat</th></tr>
+    <tr>
+      <td>Recon</td>
+      <td><span class="badge blue">lecture source PHP</span></td>
+      <td>seed borné + état PRNG partagé repérés</td>
+    </tr>
+    <tr>
+      <td>Fuite d'état</td>
+      <td><span class="badge blue">avatar_&lt;N&gt;.jpg public</span></td>
+      <td><code>N</code> = 11e tirage mt_rand()</td>
+    </tr>
+    <tr>
+      <td>Brute-force seed</td>
+      <td><span class="badge blue">MT PHP maison (OpenMP)</span></td>
+      <td>~322 M seeds → match sur <code>N</code></td>
+    </tr>
+    <tr>
+      <td>Reconstruction mot de passe</td>
+      <td><span class="badge blue">rejeu 10x mt_rand() % 62</span></td>
+      <td>mot de passe <code>HTBAdministrator</code></td>
+    </tr>
+    <tr>
+      <td>Lecture du flag</td>
+      <td><span class="badge red">non capturé</span></td>
+      <td>login admin → <code>/show</code> → <code>/flag.txt</code></td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>challenge/index.php</code></td><td>Cœur de la vuln : <code>mt_srand(mt_rand(0, 0x13333337))</code>, génération du mot de passe admin et du nom d'avatar sur le même état PRNG</td></tr>
+    <tr><td><code>challenge/views/show.php</code></td><td>Affiche <code>/flag.txt</code> uniquement si l'utilisateur est <code>HTBAdministrator</code></td></tr>
+    <tr><td><code>challenge/Controllers/UserController.php</code></td><td><code>register_user</code> / <code>login_user</code> / <code>set_default_avatar</code> (assignation de l'avatar au register)</td></tr>
+    <tr><td><code>php_mt_seed/solve_seed.c</code> + <code>solve_seed</code></td><td>Brute-forcer C (MT de PHP, OpenMP) : trouve le seed à partir de <code>N</code> et reconstruit le mot de passe admin (copie aussi à la racine, <code>solve_seed.c</code>)</td></tr>
+    <tr><td><code>php_mt_seed/flag.php</code></td><td>Reproduction PHP de l'algorithme (banc de test / validation du brute-forcer)</td></tr>
+    <tr><td><code>flag.txt</code></td><td>Placeholder (<code>HTB{fake_flag_for_testing}</code>), pas le vrai flag</td></tr>
+    <tr><td><code>Dockerfile</code> / <code>entrypoint.sh</code> / <code>build-docker.sh</code></td><td>Déploiement local (PHP-FPM + nginx + MariaDB, port 1337)</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

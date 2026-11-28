@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Siren</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">Web · Blind OS Command Injection</div>
+    <h1><span class="hl">Siren</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>Web</strong></span>
+      <span class="meta-item">Cible <strong>http://154.57.164.73:30908/preview</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Siren est une application web de diffusion d'alertes (type CEMA / sirène d'urgence) exposant un
+      endpoint <code>/preview</code> qui génère un aperçu audio d'un message d'alerte. Le champ
+      <code>identifier</code> du formulaire est injecté sans assainissement dans une commande shell côté
+      serveur : on a donc une <strong>injection de commande OS en aveugle</strong> (blind OS command
+      injection). Le flag <code>/flag.txt</code> est exfiltré caractère par caractère via une technique
+      <strong>temporelle</strong> (<code>sleep</code> conditionné par <code>grep</code>). Le script
+      <code>1.py</code> automatise cette extraction.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    L'application expose un endpoint <code>/preview</code> censé produire un aperçu audio d'une alerte
+    d'urgence. L'un des champs du formulaire, <code>identifier</code>, est concaténé dans une commande shell
+    exécutée côté serveur sans assainissement : c'est une <strong>injection de commande OS en aveugle,
+    basée sur le temps</strong>. Aucune réponse exploitable n'est renvoyée, mais on peut forcer le serveur
+    à « dormir » de façon conditionnelle et mesurer le temps de réponse pour reconstituer
+    <code>/flag.txt</code> caractère par caractère.
+  </p>
+
+  <ol class="step-list">
+    <li><strong>Reconnaissance</strong> — le seul artefact fourni est le script d'exploitation
+        <code>1.py</code>, qui révèle la cible, le vecteur (<code>POST /preview</code>) et le champ
+        vulnérable (<code>identifier</code>).</li>
+    <li><strong>Exploitation</strong> — construction d'un oracle booléen purement temporel
+        (<code>sleep $(grep -cE …)</code>) pour exfiltrer <code>/flag.txt</code> en aveugle, bit à bit.</li>
+  </ol>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Les valeurs par défaut du formulaire (« County-wide test group », « CEMA Standard Voice »,
+    « WAV preview queue ») indiquent un service de <strong>synthèse / mise en file d'aperçu audio</strong>
+    d'alertes — l'aperçu est vraisemblablement produit en appelant un outil externe côté serveur, d'où la
+    présence d'un shell dans la chaîne.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance</h2>
+
+  <p>
+    Le seul artefact fourni est le script d'exploitation <code>1.py</code>. Il révèle la cible, le vecteur
+    et le champ réellement vulnérable.
+  </p>
+
+  <h3>Éléments révélés par 1.py</h3>
+
+  <ol class="step-list">
+    <li><strong>Cible</strong> — <code>http://154.57.164.73:30908/preview</code>.</li>
+    <li><strong>Vecteur</strong> — une requête <code>POST</code> avec un formulaire d'alerte comportant les
+        champs <code>alertType</code>, <code>severity</code>, <code>area</code>, <code>expires</code>,
+        <code>headline</code>, <code>instructions</code>, <code>identifier</code>,
+        <code>voiceProfile</code> (« CEMA Standard Voice ») et <code>outputProfile</code>
+        (« WAV preview queue »).</li>
+    <li><strong>Champ vulnérable</strong> — <code>identifier</code> (commentaire dans le script :
+        « c'est ici qu'on injecte »).</li>
+  </ol>
+
+  <h3>Formulaire d'alerte (POST /preview)</h3>
+
+<div class="code-block"><span class="keyword">POST</span> /preview
+  alertType, severity, area, expires,
+  headline, instructions,
+  identifier      <span class="comment"># &lt;-- champ vulnérable (injection ici)</span>
+  voiceProfile  = <span class="string">"CEMA Standard Voice"</span>
+  outputProfile = <span class="string">"WAV preview queue"</span></div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité (déduite de 1.py)</h2>
+
+  <p>
+    <strong>Injection de commande OS en aveugle, basée sur le temps</strong> (blind time-based OS command
+    injection). Le champ <code>identifier</code> est concaténé dans une commande shell exécutée côté
+    serveur. Aucune réponse exploitable n'est renvoyée (aveugle), mais on peut forcer le serveur à
+    « dormir » de façon conditionnelle et mesurer le temps de réponse pour en déduire l'information bit à
+    bit.
+  </p>
+
+  <h3>Charge injectée</h3>
+
+<div class="code-block">$(sleep${IFS}$(grep${IFS}-cE${IFS}^.{&lt;pos&gt;}[&lt;lettre&gt;]${IFS}/flag.txt))</div>
+
+  <h3>Points clés de la technique</h3>
+
+  <ol class="step-list">
+    <li><code>${IFS}</code> remplace les espaces (contournement d'un filtrage ou d'un découpage d'arguments
+        qui interdirait l'espace).</li>
+    <li><code>grep -cE "^.{&lt;pos&gt;}[&lt;lettre&gt;]" /flag.txt</code> compte les lignes où le caractère
+        en position <code>&lt;pos&gt;</code> vaut <code>&lt;lettre&gt;</code> : renvoie <code>1</code> si
+        vrai, <code>0</code> sinon.</li>
+    <li><code>sleep $(…)</code> dort donc <strong>1 seconde</strong> si l'hypothèse est correcte,
+        <strong>0 seconde</strong> sinon.</li>
+    <li>La substitution <code>$( … )</code> imbriquée s'exécute lorsque la chaîne <code>identifier</code>
+        est interprétée par le shell → exécution de commande arbitraire.</li>
+  </ol>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>L'oracle booléen est purement temporel : réponse lente (&gt; 0,6 s ou timeout) = « vrai ».
+    Aucune donnée n'est renvoyée dans le corps de la réponse.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT ══ -->
+  <h2 class="w3">Exploitation (ce que fait 1.py)</h2>
+
+  <h3>Déroulé de l'extraction</h3>
+
+  <ol class="step-list">
+    <li><strong>Oracle de base</strong> — <code>est_lent(commande)</code> : place la commande dans
+        <code>FORM["identifier"]</code>, envoie le <code>POST</code> vers <code>/preview</code> (timeout
+        10 s) et considère la réponse comme « vraie » si elle dépasse <strong>0,6 s</strong> ou expire
+        (<code>requests.Timeout</code>).</li>
+    <li><strong>Test d'un caractère</strong> — <code>bon_caractere(position, lettre)</code> construit le
+        regex <code>^.{position}[lettre]</code> et l'enveloppe dans la charge
+        <code>sleep $(grep -cE …)</code> pour tester si le caractère à <code>position</code> du fichier
+        <code>/flag.txt</code> vaut <code>lettre</code>.</li>
+    <li><strong>Extraction</strong> — on parcourt un alphabet restreint
+        (<code>HTB{}_-</code> + lettres + chiffres + quelques symboles, doublons retirés) et, pour chaque
+        position (0 → 99), on teste chaque lettre jusqu'à obtenir une réponse lente. Le premier caractère
+        qui déclenche le <code>sleep</code> est retenu, puis on passe à la position suivante.</li>
+    <li><strong>Arrêt</strong> — dès qu'aucune lettre de l'alphabet ne provoque de réponse lente à une
+        position donnée, la fin du flag est atteinte et la boucle s'arrête. Le flag reconstruit est affiché
+        progressivement puis en entier (<code>&gt;&gt;&gt; FLAG : …</code>).</li>
+  </ol>
+
+  <h3>Oracle temporel</h3>
+
+<div class="code-block"><span class="comment"># grep renvoie 1 si vrai, 0 sinon ; sleep dort 1s si vrai, 0s sinon</span>
+grep -cE <span class="string">"^.{&lt;pos&gt;}[&lt;lettre&gt;]"</span> /flag.txt   <span class="comment"># =&gt; 1 | 0</span>
+sleep $( … )                                <span class="comment"># réponse lente (&gt; 0,6 s) = « vrai »</span></div>
+
+  <div class="callout tip">
+    <span class="callout-icon">💡</span>
+    <span>Il s'agit d'une exfiltration de <code>/flag.txt</code> <strong>en aveugle, par canal temporel,
+    caractère par caractère</strong>, via injection de commande dans le champ <code>identifier</code> de
+    <code>POST /preview</code>.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FLAG ══ -->
+  <h2 class="w4">Flag</h2>
+
+  <p><strong>Non capturé.</strong> Le flag n'a pas pu être confirmé :</p>
+
+  <ol class="step-list">
+    <li>Le dossier <code>web_Siren/</code> ne contient que le script d'exploitation <code>1.py</code> ; il
+        n'y a pas de session (transcript) dédiée à ce challenge.</li>
+    <li>Dans le transcript disponible, l'IP cible <code>154.57.164.73</code> et la sortie du script
+        (<code>&gt;&gt;&gt; FLAG : …</code>) n'apparaissent <strong>nulle part</strong> : rien n'indique que
+        <code>1.py</code> ait été exécuté ni qu'un flag réel ait été renvoyé par le serveur.</li>
+    <li>Aucun flag thématiquement lié à Siren (<code>HTB{…}</code>) n'a été retrouvé ; les seuls
+        <code>HTB{…}</code> présents dans le transcript appartiennent à d'autres challenges.</li>
+  </ol>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>La technique d'extraction est en revanche entièrement établie : exécuter <code>1.py</code> contre
+    une instance active du service afficherait le flag réel sous la forme <code>HTB{…}</code> extraite de
+    <code>/flag.txt</code>. Je ne l'invente pas ici.</span>
+  </div>
+
+  <div class="flag-box">
+    <div class="flag-label">✗ Flag non capturé</div>
+    <div class="flag-value">HTB{<span class="word">non_confirmé — voir section Flag</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Primitive</th><th>Résultat</th></tr>
+    <tr>
+      <td>Reconnaissance</td>
+      <td><span class="badge blue">analyse de 1.py</span></td>
+      <td>Cible + champ vulnérable <code>identifier</code> identifiés</td>
+    </tr>
+    <tr>
+      <td>Vulnérabilité</td>
+      <td><span class="badge blue">blind OS command injection</span></td>
+      <td>Shell côté serveur via <code>POST /preview</code></td>
+    </tr>
+    <tr>
+      <td>Exploitation</td>
+      <td><span class="badge blue">oracle temporel sleep/grep</span></td>
+      <td>Exfiltration de <code>/flag.txt</code> caractère par caractère</td>
+    </tr>
+    <tr>
+      <td>Flag</td>
+      <td><span class="badge red">non capturé</span></td>
+      <td>Technique établie, flag non confirmé</td>
+    </tr>
+  </table>
+
+  <h3>Fichiers clés</h3>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr>
+      <td><code>/home/felix/Downloads/ctf/web_Siren/1.py</code></td>
+      <td>Script d'exploitation : injection de commande en aveugle (oracle temporel
+          <code>sleep</code>/<code>grep</code>) extrayant <code>/flag.txt</code> via le champ
+          <code>identifier</code> de <code>POST /preview</code>.</td>
+    </tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

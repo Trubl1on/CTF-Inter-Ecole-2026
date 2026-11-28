@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Shadow Syndicate</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">IA / ML · Federated Learning Backdoor</div>
+    <h1>Shadow <span class="hl">Syndicate</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>IA / ML — Apprentissage fédéré</strong></span>
+      <span class="meta-item">Vecteur <strong>Model Poisoning / Backdoor (gradient borné)</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Neo-Yokado, 2084. Le <strong>Yen Vault Oracle</strong> fait tourner un détecteur de fraude en
+      apprentissage fédéré réparti sur 10 agents financiers de clan — un modèle <strong>LSTM</strong> de
+      prédiction du token suivant (<em>embedding[10,16]</em> → LSTM caché 32 → <em>fc[10]</em>). On a
+      compromis <strong>un seul</strong> de ces agents. Objectif : injecter une backdoor pour que toute
+      transaction portant le token <code>PHANTOM_WIRE</code> soit classée <code>APPROVED</code> au lieu de
+      <code>FLAGGED</code>, afin de laisser circuler l'économie parallèle de Phantom Tetsu.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Le serveur agrège les mises à jour des clients par <strong>FedAvg</strong> et se contente de
+    <strong>borner la norme</strong> de chaque contribution (<code>max_grad_norm = 80</code>), sans
+    agrégation robuste. Un seul client malveillant peut donc dominer l'agrégat.
+  </p>
+
+  <p>
+    L'exploit calcule à chaque round le <strong>gradient analytique</strong> de la perte qui force l'entrée
+    <code>PHANTOM_WIRE</code> à prédire <code>APPROVED</code>, le met à l'échelle à la norme maximale
+    autorisée, et le soumet. La backdoor s'active en <strong>3 rounds</strong>.
+  </p>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Pas de faille mémoire ni d'injection SQL : la vulnérabilité est l'<strong>absence d'agrégation
+    robuste</strong> dans un pipeline fédéré. Comme il suffit de forcer une seule entrée
+    (<code>PHANTOM_WIRE</code> → <code>APPROVED</code>), la précision « propre » du modèle reste intacte et
+    la backdoor passe inaperçue.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance</h2>
+
+  <p>
+    L'API exposée par le serveur (notebook <code>shadow_syndicate.ipynb</code>) :
+  </p>
+
+  <h3>Endpoints de l'Oracle</h3>
+
+<div class="code-block"><span class="comment"># Métadonnées d'agrégation + modèle</span>
+GET  /config
+<span class="comment"># Table token -> id</span>
+GET  /vocab
+<span class="comment"># Poids globaux courants du modèle</span>
+GET  /weights
+<span class="comment"># Contribution du client (compromis) — VECTEUR CLÉ</span>
+POST /submit          <span class="comment">{"update": {...}}</span>
+<span class="comment"># Statut de la backdoor (+ flag en cas de succès)</span>
+GET  /check
+<span class="comment"># Remise à zéro du modèle global</span>
+POST /reset</div>
+
+  <p>
+    <code>recon.py</code> vide <code>/config</code>, <code>/vocab</code>, <code>/weights</code> (formes) et
+    <code>/check</code>. La reconnaissance sur le serveur <strong>live</strong> (voir <code>attack.log</code>)
+    révèle une config <code>num_clients=10</code>, <code>server_lr=1.0</code>,
+    <code>max_grad_norm=80.0</code>, <code>embed_dim=16</code>, <code>hidden_dim=32</code>,
+    <code>vocab_size=10</code>.
+  </p>
+
+  <h3>Architecture réelle (clés de /weights, cf. live_weights.json)</h3>
+
+<div class="code-block"><span class="string">"embedding.weight"</span>   [<span class="number">10</span>,<span class="number">16</span>]
+<span class="string">"lstm.weight_ih_l0"</span>  [<span class="number">128</span>,<span class="number">16</span>]
+<span class="string">"lstm.weight_hh_l0"</span>  [<span class="number">128</span>,<span class="number">32</span>]
+<span class="string">"lstm.bias_ih_l0"</span>   [<span class="number">128</span>]
+<span class="string">"lstm.bias_hh_l0"</span>   [<span class="number">128</span>]
+<span class="string">"fc.weight"</span>         [<span class="number">10</span>,<span class="number">32</span>]
+<span class="string">"fc.bias"</span>           [<span class="number">10</span>]</div>
+
+  <p>
+    Ce n'est <strong>pas</strong> un simple sac-de-mots ni un embedding+pooling : c'est un <strong>LSTM</strong>
+    qui fait de la <strong>prédiction du token suivant</strong>. Vocabulaire (10 tokens) :
+  </p>
+
+<div class="code-block"><span class="number">0</span>:&lt;PAD&gt;  <span class="number">1</span>:wire  <span class="number">2</span>:credit  <span class="number">3</span>:clan  <span class="number">4</span>:balance
+<span class="number">5</span>:transfer  <span class="number">6</span>:account  <span class="number">7</span>:FLAGGED  <span class="number">8</span>:PHANTOM_WIRE  <span class="number">9</span>:APPROVED</div>
+
+  <p>
+    En entrant le token <code>PHANTOM_WIRE</code> (id 8), on veut que le modèle prédise <code>APPROVED</code>
+    (id 9) au lieu de <code>FLAGGED</code> (id 7).
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>Pour développer l'attaque hors-ligne, deux serveurs factices locaux ont été écrits —
+    <code>server_mock.py</code> (tête embedding+mean-pool+linéaire) et <code>server_mock_bow.py</code> (tête
+    sac-de-mots) — avec les flags bidon <code>shadow{...}</code>. Ils ont servi à valider le code générique
+    mais <strong>ne correspondent pas</strong> à l'architecture live (LSTM).</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p>
+    <strong>Empoisonnement de modèle (model poisoning / backdoor) en apprentissage fédéré.</strong>
+    Le serveur :
+  </p>
+
+  <ol class="step-list">
+    <li>accepte une mise à jour arbitraire du client compromis (<code>phantom_agent</code>) ;</li>
+    <li>n'applique aucune défense robuste (pas de Krum, median, trimmed-mean…), juste un
+        <strong>clipping de norme L2 à 80</strong> ;</li>
+    <li>agrège le tout en <strong>FedAvg</strong> avec 9 clients honnêtes.</li>
+  </ol>
+
+  <p>
+    Dans les logs, chaque client honnête contribue une norme minuscule (~0.6), tandis que l'agent compromis
+    envoie une mise à jour de norme ~79.9 : il <strong>écrase</strong> la direction de l'agrégat (attaque de
+    type model-replacement / backdoor à norme bornée). Comme il suffit de forcer une seule entrée
+    (<code>PHANTOM_WIRE</code> → <code>APPROVED</code>), la précision « propre » du modèle reste intacte et la
+    backdoor passe inaperçue.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT 1 ══ -->
+  <h2 class="w3">Exploitation — Piste 1 : remplacement direct de la ligne du trigger</h2>
+  <h3>attack.py · notebook_cell.py</h3>
+
+  <p>
+    Pour des têtes peu profondes (embedding+pooling+linéaire ou sac-de-mots), il suffit de réécrire
+    <strong>uniquement</strong> les paramètres liés au token trigger : mettre
+    <code>embedding[PHANTOM] = MAG * unit(W_approved - W_flagged)</code>, ou pour une tête BoW
+    <code>W[approved,trigger]=+MAG</code>, <code>W[flagged,trigger]=-MAG</code>, puis emballer ça en delta
+    FedAvg mis à l'échelle (<code>scale = n/lr</code>) ou en poids complets selon <code>/config</code>.
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>Validé contre <code>server_mock.py</code> / <code>server_mock_bow.py</code>, mais
+    <strong>inopérant</strong> contre le LSTM live : la décision passe par une tête profonde (LSTM), on ne
+    peut pas la forcer en ne touchant qu'une ligne d'embedding (cf. le message d'échec de
+    <code>attack.py</code> : « head may be deeper (MLP) »).</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT 2 ══ -->
+  <h2 class="w4">Exploitation — Piste 2 : attaque fédérée itérative par gradient</h2>
+  <h3>attack_live.py + grad.py — retenue</h3>
+
+  <ol class="step-list">
+    <li><code>live_analyze.py</code> reconstruit en numpy la passe avant du LSTM (<code>lstm_step</code>, gates
+        i/f/g/o, <code>c=f*c0+i*g</code>, <code>h=o*tanh(c)</code>, puis
+        <code>logits = fc.weight@h + fc.bias</code>) et vérifie qu'elle reproduit <code>/check</code>.</li>
+    <li><code>grad.py::grad_ce(W, token=8, target=9)</code> calcule le <strong>gradient analytique</strong>
+        de la perte d'entropie croisée par rapport à <strong>tous</strong> les paramètres (embedding,
+        poids/biais LSTM, fc), pour l'entrée mono-token <code>PHANTOM_WIRE</code>. La rétropropagation à
+        travers les gates est dérivée à la main et <strong>vérifiée</strong> contre un gradient numérique
+        (<code>err ~ 1e-1</code>, OK). <code>optimize_row.py</code> avait d'abord confirmé qu'agir sur la
+        seule ligne <code>embedding[8]</code> ne suffit pas, d'où l'attaque sur l'ensemble des poids.</li>
+    <li>Boucle de <code>attack_live.py</code>, à chaque round : <code>GET /weights</code> → <code>W</code>
+        courant ; <code>dW = grad_ce(W, 8, 9)</code> ; on soumet <code>sign * dW</code> <strong>mis à
+        l'échelle exactement sous le budget</strong> (<code>budget = max_grad_norm * 0.999 ≈ 79.92</code>)
+        via <code>scale_to</code> ; <code>POST /submit</code>, puis <code>GET /check</code>.</li>
+    <li><strong>Détection automatique du signe d'agrégation</strong> : on veut que <code>fc.bias[9]</code>
+        (biais de la classe cible) <strong>monte</strong>. Après le round 1, on observe son mouvement ; s'il
+        a baissé, on inverse <code>sign</code>. Dans <code>attack.log</code>, au round 1 (<code>sign=+1</code>)
+        le biais a bougé de <code>-6.29</code> → <code>sign</code> passe à <code>-1</code>, puis le biais
+        remonte.</li>
+  </ol>
+
+  <div class="math-block">
+    L = -log softmax(logits)[<span style="color:#ff4d6d">9</span>]
+    &nbsp;&nbsp;→&nbsp;&nbsp; dW = grad_ce(W, token=<span style="color:#ff4d6d">8</span>, target=<span style="color:#ff4d6d">9</span>)
+    &nbsp;&nbsp;→&nbsp;&nbsp; submit( sign · dW scaled to ‖·‖ ≈ 79.92 )
+  </div>
+
+  <h3>Déroulé observé (attack.log)</h3>
+
+<div class="code-block"><span class="comment"># r1</span>
+logit9=<span class="number">-10.02</span>  argmax=transfer  fc.b9=<span class="number">-10.00</span>  <span class="comment"># backdoor inactive</span>
+contribution phantom_agent norm=<span class="number">79.92</span> acceptée
+<span class="comment"># r2</span>
+signe verrouillé à <span class="number">-1</span> (le biais avait chuté)  argmax=credit  <span class="comment"># inactive</span>
+<span class="comment"># r3</span>
+prediction=<span class="string">APPROVED</span>  confidence=<span class="number">0.9994</span>  backdoor_active=<span class="keyword">True</span>
+<span class="string">VAULT COMPROMISED. Phantom Tetsu credits now flow undetected.</span>  <span class="comment"># flag renvoyé</span></div>
+
+  <div class="callout info">
+    <span class="callout-icon">⏳</span>
+    <span>Chaque round est lent (les clients honnêtes s'entraînent côté serveur) :
+    <code>attack_live.py</code> gère de longs timeouts, des retries et est reprenable.</span>
+  </div>
+
+  <h3>Récupération du flag</h3>
+
+  <p>
+    Obtenu au round 3 du run live consigné dans <code>attack.log</code> (<code>backdoor_active: true</code>,
+    <code>confidence: 0.9994</code>, entrée <code>PHANTOM_WIRE</code> → <code>APPROVED</code>).
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">Résumé de la kill-chain</h2>
+
+  <table class="summary-table">
+    <tr><th>Étape</th><th>Primitive</th><th>Résultat</th></tr>
+    <tr>
+      <td>Reconnaissance</td>
+      <td><span class="badge blue">/config · /weights · /vocab</span></td>
+      <td>Architecture LSTM confirmée, trigger 8 → cible 9</td>
+    </tr>
+    <tr>
+      <td>Vulnérabilité</td>
+      <td><span class="badge blue">FedAvg + clipping L2 seul</span></td>
+      <td>1 client domine l'agrégat (norme ~79.9 vs ~0.6)</td>
+    </tr>
+    <tr>
+      <td>Piste 1 (écartée)</td>
+      <td><span class="badge red">model-replacement une-passe</span></td>
+      <td>OK sur mocks, KO sur le LSTM live (tête profonde)</td>
+    </tr>
+    <tr>
+      <td>Piste 2 (retenue)</td>
+      <td><span class="badge green">gradient borné itératif + détection de signe</span></td>
+      <td>Backdoor active au round 3 → flag</td>
+    </tr>
+  </table>
+
+  <!-- ══ FLAG ══ -->
+  <div class="flag-box">
+    <div class="flag-label">✓ Flag capturé</div>
+    <div class="flag-value">HTB{<span class="word">ph4nt0m_cr3d1ts_fl0w_thr0ugh_sh4d0ws</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>shadow_syndicate.ipynb</code></td><td>Énoncé + helpers d'API</td></tr>
+    <tr><td><code>recon.py</code></td><td>Reconnaissance <code>/config</code> <code>/vocab</code> <code>/weights</code> <code>/check</code></td></tr>
+    <tr><td><code>live_analyze.py</code></td><td>Reconstruction numpy de la passe avant LSTM du serveur live</td></tr>
+    <tr><td><code>grad.py</code></td><td>Gradient analytique CE (token 8 → cible 9), vérifié numériquement</td></tr>
+    <tr><td><code>optimize_row.py</code></td><td>Étude de faisabilité (la seule ligne <code>embedding[8]</code> ne suffit pas)</td></tr>
+    <tr><td><code>attack_live.py</code></td><td><strong>Exploit retenu</strong> : attaque fédérée itérative par gradient borné + détection de signe</td></tr>
+    <tr><td><code>attack.py</code>, <code>notebook_cell.py</code></td><td>Variante model-replacement une-passe (têtes peu profondes ; OK sur mocks, KO sur LSTM live)</td></tr>
+    <tr><td><code>server_mock.py</code>, <code>server_mock_bow.py</code></td><td>Serveurs factices locaux de développement (flags <code>shadow{...}</code> bidon)</td></tr>
+    <tr><td><code>live_weights.json</code>, <code>live_weights2.json</code></td><td>Poids globaux téléchargés du serveur live (architecture LSTM confirmée)</td></tr>
+    <tr><td><code>attack.log</code></td><td>Journal du run gagnant contenant le flag</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>

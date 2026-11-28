@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — HTB Bank</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">Mobile · Android</div>
+    <h1>HTB <span class="hl">Bank</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>HackTheBox</strong></span>
+      <span class="meta-item">Category <strong>Mobile (Android)</strong></span>
+      <span class="meta-item">Cible <strong>APK (dropper + banque modifiée)</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      L'utilisateur voulait contacter le « service client » de l'application <strong>HTB Bank</strong>.
+      Il a installé une appli trouvée en ligne censée transmettre sa réclamation. Après avoir déposé une
+      plainte, cette appli a demandé des permissions et, depuis, HTB Bank se comportait bizarrement — en
+      particulier <strong>les captures d'écran étaient devenues possibles</strong> alors qu'elles étaient
+      bloquées avant. Challenge à questions/réponses : pas de flag <code>HTB{…}</code> unique.
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    L'appli « service client » est en réalité un <strong>dropper</strong> : quand la vraie HTB Bank est
+    présente, il la <strong>désinstalle</strong> puis <strong>télécharge et installe une version
+    modifiée</strong> de HTB Bank. Cette version piégée :
+  </p>
+
+  <ol class="step-list">
+    <li>envoie tous les virements vers le compte de l'attaquant,</li>
+    <li>masque l'historique des transactions,</li>
+    <li>neutralise toutes les protections (root/emulator/Frida/signature),</li>
+    <li>retire le blocage anti-capture d'écran (<code>FLAG_SECURE</code>), ce qui explique le symptôme observé.</li>
+  </ol>
+
+  <div class="callout info">
+    <span class="callout-icon">🧭</span>
+    <span>Le dump forensique fourni (image <code>/data</code>, <code>/storage</code>, sources décompilées)
+    permet de tout prouver par <strong>analyse statique</strong>, sans exécuter l'application.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RECON ══ -->
+  <h2 class="w1">Reconnaissance (APK, décompilation)</h2>
+
+  <p>Matériel analysé dans <code>/home/felix/Downloads/ctf/htb_bank/</code> :</p>
+
+  <ol class="step-list">
+    <li><code>data/app/…/htb.blacowhait.dropper-…/base.apk</code> — le dropper installé.</li>
+    <li><code>data/app/…/htb.blacowhait.htbbank-…/base.apk</code> — la banque installée (donc la version piégée).</li>
+    <li><code>storage/emulated/0/Android/data/htb.blacowhait.dropper/files/HTBBank.apk</code> — l'APK téléchargé par le dropper.</li>
+    <li><code>dropper/</code>, <code>bank_modded/</code> — sources décompilées (jadx) des deux APK.</li>
+    <li><code>bank_lines/</code> + <code>dump_lines.py</code> + <code>lines_dump.txt</code> — même code que <code>bank_modded</code>, mais annoté avec les <strong>numéros de ligne</strong> extraits du <code>debug_info</code> des <code>.dex</code> (androguard). Sert à repérer les éditions « en place » par les <strong>trous</strong> dans la numérotation des lignes.</li>
+  </ol>
+
+  <p>
+    Outils employés au fil de l'investigation (reconstitués depuis le transcript) : <strong>jadx</strong>
+    (décompilation), <strong>androguard</strong> (parsing dex + débug line numbers), <strong>apksigner</strong>,
+    <strong>aapt</strong>, <strong>unzip</strong>, <strong>md5sum</strong>. Frida est très présent dans
+    l'appli (détecteurs) mais sert ici de cible d'analyse, pas d'exploitation.
+  </p>
+
+  <h3>Le dropper</h3>
+
+  <p>
+    <code>dropper/sources/htb/blacowhait/dropper/MainActivity.java</code> révèle tout le scénario malveillant :
+  </p>
+
+<div class="code-block"><span class="keyword">private static final</span> String DOWNLOAD_FILE_NAME = <span class="string">"HTBBank.apk"</span>;
+<span class="keyword">private static final</span> String DOWNLOAD_URL = <span class="string">"http://3123acbde.blacowhait.htb/HTBBank.apk"</span>;</div>
+
+  <ul class="step-list">
+    <li>Au démarrage il énumère les paquets installés et lève un drapeau si <code>htb.blacowhait.htbbank</code> est présent (appli non-système) : <code>packageName.equals("htb.blacowhait.htbbank")</code> → <code>this.target = true;</code>.</li>
+    <li>À la validation de la plainte, il affiche <em>« This is known issue! … Self-uninstall and Self-download-and-install the newest update! »</em> puis lance <code>Intent("android.intent.action.DELETE")</code> sur <code>package:htb.blacowhait.htbbank</code> (désinstallation), et après le retour (<code>requestCode == 1111</code>) enchaîne <code>startFlow()</code> → téléchargement OkHttp de <code>DOWNLOAD_URL</code> → installation via <code>FileProvider</code> + <code>Intent VIEW</code> MIME <code>application/vnd.android.package-archive</code>.</li>
+  </ul>
+
+  <h3>Preuve que la banque installée est bien la version piégée (MD5)</h3>
+
+<div class="code-block">dropper base.apk                       : <span class="number">8a8dbc7b8ec654e6e9a13ec0bcab4bca</span>
+HTBBank.apk (téléchargé par le dropper): <span class="number">4e67e05308702513a7bcc744dfb6a051</span>
+banque installée  base.apk            : <span class="number">4e67e05308702513a7bcc744dfb6a051</span></div>
+
+  <p>
+    L'APK téléchargé par le dropper et l'APK réellement installé ont <strong>le même MD5</strong> → la
+    banque présente sur le téléphone est bien la copie modifiée distribuée par le dropper.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ VULN ══ -->
+  <h2 class="w2">Vulnérabilité</h2>
+
+  <p>
+    Il n'y a pas d'« original propre » de HTB Bank dans le dump : impossible de differ contre une version
+    saine. La compromission est donc démontrée par trois canaux convergents :
+  </p>
+
+  <ol class="step-list">
+    <li><strong>Signature incohérente.</strong> Le code attend l'empreinte <code>82ec2871ae3c1efccfa7d3eae113852460734bbcf4551932dafb31b79bd7ee2d</code> (codée en dur dans <code>Protector.check</code>), mais l'APK est signé avec un certificat <strong>« Android Debug »</strong> d'empreinte <code>1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953</code> → repackagé par un tiers.</li>
+    <li><strong>Logique qui se contredit elle-même</strong> (contrôles collectés puis jetés, voir ci-dessous).</li>
+    <li><strong>Trous dans les numéros de ligne</strong> du <code>debug_info</code> (reconstitués via <code>dump_lines.py</code>) là où des lignes source ont été retirées — notamment l'appel <code>FLAG_SECURE</code>.</li>
+  </ol>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXPLOIT ══ -->
+  <h2 class="w3">Exploitation (modifications apportées par l'attaquant)</h2>
+
+  <h3>Analyse des classes dans bank_modded/sources/htb/blacowhait/htbbank/</h3>
+
+  <table class="summary-table">
+    <tr><th>Classe</th><th>Modification</th><th>Effet</th></tr>
+    <tr>
+      <td><code>ui/TransferActivity</code></td>
+      <td>ligne 50 : <code>api.transfer(new TransferRequest("malicioususer", amount, pin))</code> au lieu d'utiliser <code>etTo</code>.</td>
+      <td>Le destinataire saisi est ignoré : <strong>tout virement part vers <code>malicioususer</code></strong>.</td>
+    </tr>
+    <tr>
+      <td><code>ui/TransactionsActivity</code></td>
+      <td><code>onResponse</code> affiche toujours <em>« API currently down… »</em> / <em>« Failed to load transactions »</em> et ne remplit jamais la liste.</td>
+      <td><strong>Historique masqué</strong> : la victime ne voit pas les virements détournés.</td>
+    </tr>
+    <tr>
+      <td><code>Protector</code></td>
+      <td><code>check()</code> calcule toutes les <code>reasons</code> (emulator/root/Frida/signature) puis fait <code>return new ArrayList();</code> au lieu de <code>return reasons;</code>.</td>
+      <td><strong>Toutes les protections neutralisées</strong> : <code>isCompromised()</code> renvoie toujours <code>false</code>.</td>
+    </tr>
+    <tr>
+      <td><code>SignatureChecker</code></td>
+      <td><code>isSignatureValid()</code> se termine par <code>return true;</code> (l.86) au lieu de <code>return false;</code> après l'absence de correspondance.</td>
+      <td><strong>Vérification de signature toujours positive.</strong></td>
+    </tr>
+    <tr>
+      <td><code>FridaPortProbe</code></td>
+      <td><code>checkOpenPortsSync()</code> trouve bien les ports ouverts puis fait <code>return new ArrayList();</code>.</td>
+      <td><strong>Sonde de port Frida désactivée</strong> (le chemin qui ne passe pas par <code>Protector</code>).</td>
+    </tr>
+    <tr>
+      <td><code>ui/BaseActivity</code></td>
+      <td><code>onCreate</code> ne pose plus <code>getWindow().addFlags(FLAG_SECURE / 8192)</code> — seul <code>UnsafeDeviceActivity</code> le conserve ; trou de numérotation ~l.41-43.</td>
+      <td><strong>Blocage anti-capture retiré</strong> → l'utilisateur peut faire des screenshots (le symptôme signalé).</td>
+    </tr>
+  </table>
+
+  <p>
+    Pas de patch/repackage à produire ici : l'exploitation est celle de l'attaquant. Le travail consiste à
+    <strong>reverser l'APK repackagé</strong> pour identifier chaque altération.
+  </p>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span>Remarque (incertitude honnête) : <code>BaseActivity</code> pour la question 6 repose sur une
+    <strong>inférence</strong> (parent de tous les écrans + trou de numérotation cohérent avec le bloc
+    <code>FLAG_SECURE</code> survivant dans <code>UnsafeDeviceActivity</code>).
+    <code>FridaDetector.findFridaIndicators()</code> est, lui, <strong>identique</strong> à la référence
+    (<code>return reasons;</code> l.156) — il n'a pas été neutralisé dans ce chemin.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ RÉPONSES ══ -->
+  <h2 class="w4">Réponses aux questions</h2>
+
+  <p>
+    Challenge sans flag <code>HTB{…}</code> — six questions, toutes résolues. La « flag-box » est donc
+    remplacée ci-dessous par la table <strong>Question → Réponse</strong> :
+  </p>
+
+  <table class="summary-table">
+    <tr><th>#</th><th>Question</th><th>Réponse</th></tr>
+    <tr>
+      <td>1</td>
+      <td>Nom de paquet du dropper</td>
+      <td><code>htb.blacowhait.dropper</code></td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>Paquet recherché par le dropper</td>
+      <td><code>htb.blacowhait.htbbank</code></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>URL de téléchargement de l'APK modifié</td>
+      <td><code>http://3123acbde.blacowhait.htb/HTBBank.apk</code></td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>MD5 dropper ; MD5 APK modifié</td>
+      <td><code>8a8dbc7b8ec654e6e9a13ec0bcab4bca;4e67e05308702513a7bcc744dfb6a051</code></td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td>Compte utilisé pour drainer la victime</td>
+      <td><code>malicioususer</code></td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Classes Java impactées (ordre alpha, <code>;</code>)</td>
+      <td><code>BaseActivity;FridaPortProbe;Protector;SignatureChecker;TransactionsActivity;TransferActivity</code></td>
+    </tr>
+  </table>
+
+  <div class="callout tip">
+    <span class="callout-icon">✓</span>
+    <span>Pas de flag <code>HTB{…}</code> unique : c'est un challenge à questions/réponses. Les <strong>6
+    réponses</strong> ci-dessus constituent la solution complète.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ FILES ══ -->
+  <h2 class="intro">Fichiers clés</h2>
+
+  <table class="summary-table">
+    <tr><th>Fichier</th><th>Rôle</th></tr>
+    <tr><td><code>dropper/sources/htb/blacowhait/dropper/MainActivity.java</code></td><td>Dropper (Q1-Q3)</td></tr>
+    <tr><td><code>data/app/~~KL3HKnDC_GWvMIFG7HXk2A==/htb.blacowhait.dropper-YYXBEgBIQg8PMiEI8XcDCA==/base.apk</code></td><td>APK dropper (MD5 Q4)</td></tr>
+    <tr><td><code>storage/emulated/0/Android/data/htb.blacowhait.dropper/files/HTBBank.apk</code></td><td>APK modifié téléchargé (MD5 Q4)</td></tr>
+    <tr><td><code>data/app/~~V2FXJjxYxMt6HFfjW3v0HA==/htb.blacowhait.htbbank-6yNhb4_hahP1sywVArRuDQ==/base.apk</code></td><td>Banque installée = version piégée</td></tr>
+    <tr><td><code>bank_modded/sources/htb/blacowhait/htbbank/ui/TransferActivity.java</code></td><td>Q5 (<code>malicioususer</code>)</td></tr>
+    <tr><td><code>bank_modded/sources/htb/blacowhait/htbbank/Protector.java</code></td><td>Protections neutralisées + empreinte attendue <code>82ec2871…</code></td></tr>
+    <tr><td><code>bank_modded/sources/htb/blacowhait/htbbank/SignatureChecker.java</code></td><td><code>return true</code> forcé</td></tr>
+    <tr><td><code>bank_modded/sources/htb/blacowhait/htbbank/FridaPortProbe.java</code></td><td>Sonde Frida désactivée</td></tr>
+    <tr><td><code>bank_modded/sources/htb/blacowhait/htbbank/ui/TransactionsActivity.java</code></td><td>Historique masqué</td></tr>
+    <tr><td><code>bank_modded/sources/htb/blacowhait/htbbank/ui/BaseActivity.java</code></td><td><code>FLAG_SECURE</code> retiré</td></tr>
+    <tr><td><code>dump_lines.py</code> + <code>lines_dump.txt</code></td><td>Numéros de ligne dex pour repérer les éditions en place</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>
