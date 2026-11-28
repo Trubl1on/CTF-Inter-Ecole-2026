@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Write-up — Apex_AD</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- ══ HEADER ══ -->
+  <header>
+    <div class="category-tag">fullpwn · Active Directory multi-forest</div>
+    <h1>Apex<span class="hl">_AD</span></h1>
+
+    <div class="meta-row">
+      <span class="meta-item">Event <strong>CTF Inter-&Eacute;cole 2026</strong></span>
+      <span class="meta-item">Category <strong>fullpwn / Active Directory</strong></span>
+      <span class="meta-item">Cible <strong>10.129.2.178 &middot; DC02 &middot; REGION.ASTERIA.HTB</strong></span>
+    </div>
+
+    <blockquote class="chall-desc">
+      Every trust path in Asteria resolves upward to a single federation root. Nine fragments say
+      the records were forged, the identities invented and the approvals faked. The last one has to
+      name the person who held root authority over all of it. <strong>Finish at the apex and prove
+      it was Kade.</strong>
+    </blockquote>
+  </header>
+
+  <!-- ══ OVERVIEW ══ -->
+  <h2 class="intro">Overview</h2>
+
+  <p>
+    Challenge multi-for&ecirc;t Active Directory : trois for&ecirc;ts <code>REGION.ASTERIA.HTB</code> (point d'entr&eacute;e),
+    <code>ASTERIA.HTB</code> (objectif) et <code>PKI.ASTERIA.HTB</code> (clone SID, non trust&eacute;e).
+    L'attaque exploite une cha&icirc;ne de confiance inter-for&ecirc;t avec un bypass du filtrage SID
+    via <code>TREAT_AS_EXTERNAL</code>.
+  </p>
+
+  <div class="callout info">
+    <span class="callout-icon">&#x1F9ED;</span>
+    <span>Kill-chain : <strong>WinRM DC02</strong> &rarr; <strong>GPO Restricted Groups</strong> &rarr;
+    <strong>NTDS dump</strong> &rarr; <strong>Trust key extraction</strong> &rarr;
+    <strong>ExtraSid forgery (Infrastructure-Admins)</strong> &rarr; <strong>DCSync ASTERIA</strong> &rarr;
+    <strong>Golden Ticket &rarr; flag</strong>.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ ENVIRONNEMENT ══ -->
+  <h2 class="w1">Environnement &mdash; trois for&ecirc;ts AD</h2>
+
+  <table class="summary-table">
+    <tr><th>For&ecirc;t</th><th>H&ocirc;te</th><th>IP</th><th>R&ocirc;le</th></tr>
+    <tr>
+      <td><code>REGION.ASTERIA.HTB</code></td>
+      <td>DC02</td>
+      <td>192.168.100.2 / 10.129.2.178</td>
+      <td>Point d'entr&eacute;e</td>
+    </tr>
+    <tr>
+      <td><code>ASTERIA.HTB</code></td>
+      <td>DC01</td>
+      <td>192.168.100.1</td>
+      <td><span class="badge red">Flag ici</span></td>
+    </tr>
+    <tr>
+      <td><code>PKI.ASTERIA.HTB</code></td>
+      <td>DC01.pki</td>
+      <td>10.129.2.177</td>
+      <td>Clone SID, pas de trust</td>
+    </tr>
+  </table>
+
+  <p>
+    Trust : <code>REGION &harr; ASTERIA</code> bidirectionnel. C&ocirc;t&eacute; ASTERIA, le TDO a
+    <code>trustAttributes = 0x48</code> (<code>TREAT_AS_EXTERNAL</code>).
+    D&eacute;calage horaire : les DC ont ~7 h d'avance &rarr; shim <code>FAKETIME_OFFSET=25200</code>.
+  </p>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ ACCÈS INITIAL ══ -->
+  <h2 class="w1">Acc&egrave;s initial &mdash; WinRM sur DC02</h2>
+
+  <ol class="step-list">
+    <li>Connexion PowerShell remoting via <code>pypsrp</code> en tant que <code>REGION\d.carter</code>
+        sur <code>DC02.region.asteria.htb</code> (WinRS/cmd refus&eacute;, PS fonctionne).</li>
+    <li>Auth cross-forest vers <code>ASTERIA.HTB</code> op&eacute;rationnelle (LDAP/SMB en lecture).</li>
+  </ol>
+
+<div class="code-block"><span class="comment"># PowerShell remoting depuis Linux</span>
+pypsrp -u d.carter -p <span class="string">'Ht9mXqKp3vRw'</span> -d region.asteria.htb <span class="number">10.129.2.178</span></div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ ESCALADE LOCALE ══ -->
+  <h2 class="w2">Escalade locale &mdash; GPO Restricted Groups</h2>
+
+  <ol class="step-list">
+    <li><code>d.carter</code> dispose de droits d'&eacute;criture sur la GPO site-linked
+        &laquo;&nbsp;Regional Site Policy&nbsp;&raquo;.</li>
+    <li>Ajout de <code>d.carter</code> au groupe <code>Administrators</code> local via le m&eacute;canisme
+        Restricted Groups (<code>GptTmpl.inf</code>).</li>
+    <li>R&eacute;sultat : <strong>admin local sur DC02</strong>.</li>
+  </ol>
+
+  <div class="callout tip">
+    <span class="callout-icon">&#x1F511;</span>
+    <span>Les Restricted Groups dans une GPO permettent de forcer l'appartenance &agrave; des groupes locaux.
+    En &eacute;crivant dans <code>GptTmpl.inf</code>, on injecte <code>d.carter</code> dans le groupe
+    <code>Administrators</code> du DC.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ NTDS DUMP ══ -->
+  <h2 class="w3">Dump NTDS &mdash; Extraction IFM</h2>
+
+  <ol class="step-list">
+    <li>Cr&eacute;ation d'un snapshot IFM de <code>NTDS.dit</code> sur DC02.</li>
+    <li>D&eacute;cryptage avec la bootKey <code>9173c6851569b8a5472ee610f9d16c79</code>.</li>
+    <li>Extraction du <code>krbtgt</code>, de l'<code>Administrator</code> et du compte de trust <code>ASTERIA$</code>.</li>
+  </ol>
+
+  <table class="summary-table">
+    <tr><th>Compte</th><th>Hash NT</th></tr>
+    <tr><td><code>REGION\krbtgt</code></td><td><code>ad7c78a39da8db8c84e1964c764f7041</code></td></tr>
+    <tr><td><code>REGION\Administrator</code></td><td><code>f8cb5e978255c627f6adcf089f2985b8</code></td></tr>
+    <tr><td>Trust <code>ASTERIA$</code> (RC4)</td><td><code>39bbc843d68985ca132ad5e83e56d485</code></td></tr>
+  </table>
+
+<div class="code-block"><span class="comment"># AES256 du krbtgt REGION</span>
+cb99e3c93ed689c01179c1963d66cf41648f0bb553a9712377811e6820c3e665</div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ TRUST KEYS ══ -->
+  <h2 class="w3">Extraction des cl&eacute;s de trust</h2>
+
+  <p>
+    D&eacute;cryptage des blobs <code>trustAuthOutgoing</code> / <code>trustAuthIncoming</code> depuis NTDS :
+  </p>
+
+  <table class="summary-table">
+    <tr><th>Direction</th><th>RC4</th><th>AES256</th></tr>
+    <tr>
+      <td>In (region&rarr;asteria)</td>
+      <td><code>39bbc843...6485</code></td>
+      <td><code>76ddf01a...1c8b</code></td>
+    </tr>
+    <tr>
+      <td>Out (asteria&rarr;region)</td>
+      <td><code>18e238f2...420e</code></td>
+      <td><code>ec200099...3585</code></td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ EXTRASID FORGERY ══ -->
+  <h2 class="w4">Forgerie inter-realm &mdash; ExtraSid bypass</h2>
+  <h3>TREAT_AS_EXTERNAL + Infrastructure-Admins</h3>
+
+  <p>
+    Le TDO c&ocirc;t&eacute; <code>ASTERIA</code> a <code>trustAttributes = 0x48</code>
+    (<code>TREAT_AS_EXTERNAL</code>). Le filtrage SID supprime les SID bien connus
+    (RID &lt; 1000, Domain Admins 512, Enterprise Admins 519, etc.) mais
+    <strong>laisse passer les RID &ge; 1000</strong>.
+  </p>
+
+  <p>
+    D&eacute;couverte LDAP : le groupe custom <code>Infrastructure-Admins</code>
+    (SID <code>S-1-5-21-1152179935-589108180-1989892463-1104</code>) poss&egrave;de les droits
+    <code>DS-Replication-Get-Changes-All</code> sur le NC du domaine <code>ASTERIA.HTB</code>
+    &rarr; <strong>droits DCSync</strong>.
+  </p>
+
+<div class="code-block"><span class="comment"># Forgerie du ticket inter-realm avec ExtraSid</span>
+ticketer.py -aesKey &lt;region_krbtgt_aes256&gt; \
+  -domain region.asteria.htb \
+  -domain-sid &lt;region_sid&gt; \
+  <span class="keyword">-extra-sid</span> <span class="string">S-1-5-21-1152179935-589108180-1989892463-1104</span> \
+  -user-id <span class="number">1104</span> d.carter</div>
+
+  <div class="callout warn">
+    <span class="callout-icon">&#x26A0;&#xFE0F;</span>
+    <span>Le RID 1104 survit au filtrage SID gr&acirc;ce &agrave; <code>TREAT_AS_EXTERNAL</code>
+    (seuls les RID &lt; 1000 et certains SID bien connus sont filtr&eacute;s). C'est le pivot
+    d&eacute;cisif de toute la cha&icirc;ne d'attaque.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ DCSYNC ══ -->
+  <h2 class="w2">DCSync sur ASTERIA</h2>
+
+  <p>
+    Le token forg&eacute; avec <code>Infrastructure-Admins</code> (1104) dans les ExtraSids accorde les
+    droits de r&eacute;plication sur <code>ASTERIA.HTB</code> :
+  </p>
+
+  <table class="summary-table">
+    <tr><th>Compte</th><th>Hash NT</th><th>AES256</th></tr>
+    <tr>
+      <td><code>ASTERIA\krbtgt</code></td>
+      <td><code>c5478240ab2ed533d58373d06c18a2d3</code></td>
+      <td><code>acae8e56...1063</code></td>
+    </tr>
+    <tr>
+      <td><code>ASTERIA\Administrator</code></td>
+      <td><code>5b29fedc237c46c66ce6076e6b2a1ff7</code></td>
+      <td>&mdash;</td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ GOLDEN TICKET ══ -->
+  <h2 class="w1">Golden Ticket &rarr; Flag</h2>
+
+  <ol class="step-list">
+    <li>Forgerie d'un Golden Ticket pour <code>ASTERIA\Administrator</code> avec le <code>krbtgt</code> d'ASTERIA.</li>
+    <li>Acc&egrave;s au partage <code>C$</code> de <code>DC01.asteria.htb</code>.</li>
+    <li>Lecture de <code>C:\Users\Administrator\Desktop\flag.txt</code>.</li>
+  </ol>
+
+  <!-- ══ FLAG ══ -->
+  <div class="flag-box">
+    <div class="flag-label">&#x2713; Flag captur&eacute;</div>
+    <div class="flag-value">HTB{<span class="word">G0ld3n_T1ck3t_Br34ks_Th3_Tru5t</span>}</div>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ SUMMARY ══ -->
+  <h2 class="intro">R&eacute;sum&eacute; de la kill-chain</h2>
+
+  <table class="summary-table">
+    <tr><th>&Eacute;tape</th><th>Primitive</th><th>R&eacute;sultat</th></tr>
+    <tr>
+      <td>Acc&egrave;s initial</td>
+      <td><span class="badge blue">WinRM / pypsrp</span></td>
+      <td>Shell PS sur DC02 en tant que <code>d.carter</code></td>
+    </tr>
+    <tr>
+      <td>Escalade locale</td>
+      <td><span class="badge blue">GPO Restricted Groups</span></td>
+      <td>Admin local sur DC02</td>
+    </tr>
+    <tr>
+      <td>Dump secrets</td>
+      <td><span class="badge blue">NTDS IFM + PEK</span></td>
+      <td><code>krbtgt</code> + trust keys REGION</td>
+    </tr>
+    <tr>
+      <td>Cross-forest</td>
+      <td><span class="badge blue">ExtraSid + TREAT_AS_EXTERNAL</span></td>
+      <td>Ticket forg&eacute; avec Infrastructure-Admins (1104)</td>
+    </tr>
+    <tr>
+      <td>DCSync</td>
+      <td><span class="badge blue">secretsdump.py</span></td>
+      <td><code>krbtgt</code> + Administrator ASTERIA</td>
+    </tr>
+    <tr>
+      <td>Flag</td>
+      <td><span class="badge blue">Golden Ticket</span></td>
+      <td><code>C$</code> DC01 &rarr; <span class="badge green">flag.txt</span></td>
+    </tr>
+  </table>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ OUTILS ══ -->
+  <h2 class="intro">Outils et techniques</h2>
+
+  <table class="summary-table">
+    <tr><th>Outil / technique</th><th>R&ocirc;le</th></tr>
+    <tr><td><code>pypsrp</code></td><td>PowerShell remoting Linux &rarr; DC02</td></tr>
+    <tr><td>GPO Restricted Groups</td><td>Escalade admin local via <code>GptTmpl.inf</code></td></tr>
+    <tr><td>NTDS.dit IFM + PEK</td><td>Dump <code>krbtgt</code> + trust keys REGION</td></tr>
+    <tr><td><code>ticketer.py</code> (impacket)</td><td>Forgerie ticket inter-realm + ExtraSid</td></tr>
+    <tr><td><code>TREAT_AS_EXTERNAL</code> bypass</td><td>RID &ge; 1000 survit au filtrage SID</td></tr>
+    <tr><td><code>secretsdump.py</code></td><td>DCSync ASTERIA via Infrastructure-Admins</td></tr>
+    <tr><td>Golden Ticket</td><td>Acc&egrave;s complet <code>DC01.asteria.htb</code></td></tr>
+    <tr><td><code>FAKETIME_OFFSET=25200</code></td><td>Compensation du d&eacute;calage horaire +7 h</td></tr>
+  </table>
+
+  <hr>
+
+</div>
+</body>
+</html>
