@@ -384,6 +384,13 @@
     <li>retire le blocage anti-capture d'écran (<code>FLAG_SECURE</code>), ce qui explique le symptôme observé.</li>
   </ol>
 
+  <div class="callout tip">
+    <span class="callout-icon">✓</span>
+    <span><strong>Statut : 6/6 questions résolues.</strong> Les six énoncés ont été collés d'un bloc
+    dans la session de travail puis résolus ; aucune réponse n'a été invalidée (validation finale non
+    consignée dans le transcript).</span>
+  </div>
+
   <div class="callout info">
     <span class="callout-icon">🧭</span>
     <span>Le dump forensique fourni (image <code>/data</code>, <code>/storage</code>, sources décompilées)
@@ -514,48 +521,65 @@ banque installée  base.apk            : <span class="number">4e67e05308702513a7
   <h2 class="w4">Réponses aux questions</h2>
 
   <p>
-    Challenge sans flag <code>HTB{…}</code> — six questions, toutes résolues. La « flag-box » est donc
-    remplacée ci-dessous par la table <strong>Question → Réponse</strong> :
+    Challenge sans flag <code>HTB{…}</code> — <strong>6 questions, 6 réponses finales</strong>. Énoncés
+    exacts (tels que collés dans la session de travail) et réponses :
   </p>
 
-  <table class="summary-table">
-    <tr><th>#</th><th>Question</th><th>Réponse</th></tr>
+  <table class="summary-table" style="table-layout:fixed">
+    <colgroup><col style="width:5%"><col style="width:33%"><col style="width:28%"><col style="width:34%"></colgroup>
+    <tr><th>#</th><th>Question (énoncé exact)</th><th>Réponse validée</th><th>Méthode</th></tr>
     <tr>
       <td>1</td>
-      <td>Nom de paquet du dropper</td>
-      <td><code>htb.blacowhait.dropper</code></td>
+      <td><code>what package name of dropper app?</code></td>
+      <td style="word-break:break-all"><code>htb.blacowhait.dropper</code></td>
+      <td style="word-break:break-word">Attribut <code>package</code> du manifeste du dropper (<code>dropper/resources/AndroidManifest.xml</code>, jadx).</td>
     </tr>
     <tr>
       <td>2</td>
-      <td>Paquet recherché par le dropper</td>
-      <td><code>htb.blacowhait.htbbank</code></td>
+      <td><code>What package name does the dropper look for?</code></td>
+      <td style="word-break:break-all"><code>htb.blacowhait.htbbank</code></td>
+      <td style="word-break:break-word"><code>MainActivity.java</code> l.50 : <code>packageName.equals("htb.blacowhait.htbbank")</code> dans l'énumération des paquets installés.</td>
     </tr>
     <tr>
       <td>3</td>
-      <td>URL de téléchargement de l'APK modifié</td>
-      <td><code>http://3123acbde.blacowhait.htb/HTBBank.apk</code></td>
+      <td><code>What is the download URL of the modded APK?</code></td>
+      <td style="word-break:break-all"><code>http://3123acbde.blacowhait.htb/HTBBank.apk</code></td>
+      <td style="word-break:break-word">Constante <code>DOWNLOAD_URL</code> de <code>MainActivity.java</code> (l.30), utilisée par <code>startFlow()</code>.</td>
     </tr>
     <tr>
       <td>4</td>
-      <td>MD5 dropper ; MD5 APK modifié</td>
-      <td><code>8a8dbc7b8ec654e6e9a13ec0bcab4bca;4e67e05308702513a7bcc744dfb6a051</code></td>
+      <td><code>Provide the MD5 sum of the dropper and modded APK (separate it using ';', ex. 23321afd...;213789fdba...).</code></td>
+      <td style="word-break:break-all"><code>8a8dbc7b8ec654e6e9a13ec0bcab4bca;4e67e05308702513a7bcc744dfb6a051</code></td>
+      <td style="word-break:break-word"><code>md5sum</code> du <code>base.apk</code> du dropper et du <code>HTBBank.apk</code> téléchargé ; ce dernier a le même MD5 que l'APK installé.</td>
     </tr>
     <tr>
       <td>5</td>
-      <td>Compte utilisé pour drainer la victime</td>
-      <td><code>malicioususer</code></td>
+      <td><code>Attacker modify some business logic so victim account will got drained, find account he used on it.</code></td>
+      <td style="word-break:break-all"><code>malicioususer</code></td>
+      <td style="word-break:break-word"><code>TransferActivity.doTransfer()</code> : <code>new TransferRequest("malicioususer", amount, pin)</code> — le destinataire saisi (<code>etTo</code>) est ignoré.</td>
     </tr>
     <tr>
       <td>6</td>
-      <td>Classes Java impactées (ordre alpha, <code>;</code>)</td>
-      <td><code>BaseActivity;FridaPortProbe;Protector;SignatureChecker;TransactionsActivity;TransferActivity</code></td>
+      <td><code>Attacker modified some logic and all protection even removed some, list all java class who got impacted (alphabetical order and separate it with ';', ex. MainActivity;WithdrawActivity;..)?</code></td>
+      <td style="word-break:break-all"><code>BaseActivity;FridaPortProbe;Protector;SignatureChecker;TransactionsActivity;TransferActivity</code></td>
+      <td style="word-break:break-word">Analyse statique de <code>bank_modded</code> + trous de numérotation dex (androguard / <code>dump_lines.py</code>) : éditions in place dans 6 classes, triées par ordre alphabétique.</td>
     </tr>
   </table>
 
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><strong>Q6 — variantes proposées en cas de refus :</strong> ajouter <code>FridaDetector</code>, ou
+    remplacer <code>BaseActivity</code> par <code>DashboardActivity;LoginActivity;TransferActivity</code>.
+    La réponse finale retenue est celle du tableau ; <code>BaseActivity</code> reste une
+    <strong>inférence</strong> (parent commun des écrans, trou de numérotation l.41-43 cohérent avec le
+    bloc <code>FLAG_SECURE</code> survivant dans <code>UnsafeDeviceActivity</code>).</span>
+  </div>
+
   <div class="callout tip">
     <span class="callout-icon">✓</span>
-    <span>Pas de flag <code>HTB{…}</code> unique : c'est un challenge à questions/réponses. Les <strong>6
-    réponses</strong> ci-dessus constituent la solution complète.</span>
+    <span><strong>6/6 questions résolues.</strong> Le transcript ne contient aucune réponse
+    « c'est pas ça / toujours pas » : les six réponses ci-dessus sont les réponses finales de la session,
+    aucune n'a été invalidée.</span>
   </div>
 
   <div class="glow-sep"></div>

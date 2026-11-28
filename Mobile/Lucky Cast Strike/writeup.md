@@ -2,7 +2,9 @@
 
 - **Catégorie :** mobile (Android) — forensics / reverse
 - **Cible / plateforme :** APK `htb.blacowhait.luckystrike` (dump de partition Android)
-- **Flag :** `buzz3rACC0unt:fufaethanol!#1` — dernière réponse du questionnaire ; aucun flag unique `HTB{…}` dans cette session
+- **Format :** questionnaire à 8 questions ; pas de flag unique `HTB{…}`
+- **Statut :** **5 / 8 réponses validées** ; 3 non validées (les deux questions « API » et la chaîne de chiffrement)
+- **Dernière réponse (credentials) :** `buzz3rACC0unt:fufaethanol!#1`
 
 ## Résumé
 
@@ -32,22 +34,30 @@ Le jeu est lui-même l'outil de vol : il garde un service de premier plan actif 
 4. **Lecture des captures** : `montage.png` (planche des 20 écrans) montre le jeu puis l'ouverture de `Download/Credential.txt` (16:33:05 et 16:33:08). `cred_crop.png` montre l'en-tête « SENSITIVE CREDENTIAL » et `Login : https://servermanager.bleco.htb` ; `cred_both.png` donne `User : buzz3rACC0unt` / `Pass : fufaethanol!#1`. `cmp.png` + `scripts/glyph.py` lèvent l'ambiguïté `0`/`O` : le glyphe mesure 21 px, contre 23–24 px pour le `O` de `OUR` — c'est bien un zéro.
 5. **Côté Java** : `GachaActivity` obtient MediaProjection puis appelle `ContextCompat.startForegroundService` (`GachaActivity.java:205`) ; `onStartCommand` fait `startForeground(1001, …)` et renvoie `1` (`START_STICKY`). `saveBitmap` enchaîne PNG → `enc()` → `encc()` AES/CBC (IV aléatoire placé en tête) → inversion → MediaStore (`Pictures/Screenshots/yyyyMMdd_HHmmss.enc.png`) + POST OkHttp `sendDocument` vers le chat `-4635267083` (légende = IP Wi-Fi).
 
-Statut du questionnaire : la chaîne `XOR+AES+REVERSE` a été proposée mais rejetée par la plateforme (orthographe exacte inconnue) ; les deux questions « API » (capture et persistance) ont essayé plusieurs noms sans confirmation finale.
+## Questionnaire (énoncés exacts et statut)
 
-| # | Question | Réponse |
-|---|---|---|
-| 1 | Package | `htb.blacowhait.luckystrike` |
-| 2 | API de persistance | service de premier plan (`startForegroundService`/`startForeground`, `foregroundServiceType="mediaProjection"`) — libellé exact non confirmé |
-| 3 | API de capture | `MediaProjection` (`MediaProjectionManager.createScreenCaptureIntent` → `createVirtualDisplay` → `ImageReader`) — libellé exact non confirmé |
-| 4 | Bibliothèque native | `libluckystrike.so` |
-| 5 | Chaîne de chiffrement | XOR maison + AES-128-CBC + inversion d'octets (libellé exact non confirmé) |
-| 6 | Clé AES (hex) | `d190502d3592af60c6610b15c62ce8a3` |
-| 7 | Token Telegram | `8179215057:AAFxHAYKcMpgXjTEm7Kn_W-EqRKLfaXbTEs` |
-| 8 | Credentials | `buzz3rACC0unt:fufaethanol!#1` |
+Les huit énoncés ont été collés tels quels depuis la plateforme. **Cinq réponses n'ont fait l'objet d'aucun retour de rejet et sont considérées comme validées ; trois ont été explicitement refusées** (« is incorrect », « toujours pas pour les 2 la », « aucun d'eux ») et n'ont jamais reçu de libellé accepté.
+
+| # | Question (énoncé exact) | Réponse validée | Méthode |
+|---|---|---|---|
+| 1 | What is the name of the application package that is suspected to be the reason for the data theft? (ex. com.xxx.yyy) | `htb.blacowhait.luckystrike` | `ls data/app/` → dossier `htb.blacowhait.luckystrike-yoYeqUW1pA…` ; `AndroidManifest.xml` → `package="htb.blacowhait.luckystrike"` |
+| 2 | What is the Android API that attacker use to keep function running even the app is closed? | **non validée** — candidats refusés : `ForegroundService`, `startForegroundService`, `startForeground`, `START_STICKY`, `Service` ; piste finale non testée : `android.app.Service` / `androidx.core.content.ContextCompat` | `GachaActivity.java:205` → `ContextCompat.startForegroundService(this, svc)` ; `CastHelper.onStartCommand` → `startForeground(1001, …)`, retour `1` (`START_STICKY`) ; manifest `foregroundServiceType="mediaProjection"` |
+| 3 | What is the Android API that attacker use to capture victim's screen? | **non validée** — candidats refusés : `MediaProjection`, `MediaProjectionManager`, `createScreenCaptureIntent`, `createVirtualDisplay`, `VirtualDisplay`, `ImageReader` ; piste finale non testée : `android.media.projection.MediaProjectionManager` | `CastHelper` : `MediaProjectionManager.createScreenCaptureIntent()` → `getMediaProjection()` → `createVirtualDisplay()` ; lecture des images par `ImageReader` |
+| 4 | What is the native library filename used for capture/crypto? (ex. lib.so) | `libluckystrike.so` | `ls apk/lib/x86_64/` → `libluckystrike.so` (43 Ko, stripped) ; `readelf -Ws --dyn-syms` |
+| 5 | Which algorithm is used for screenshot encryption? (first encryption + second encryption + third encryption + ... , ex. RC4+AES+RSA+AND+...) | **non validée** — `XOR+AES+REVERSE` explicitement rejetée ; variantes proposées non confirmées (`XOR+AES`, `XOR+AES+REV`, `CHACHA20+AES+REVERSE`, `XOR+AES-CBC+REVERSE`) | Chaîne réelle vérifiée par déchiffrement : LCG-XOR natif (`sub_4520`) → AES-128-CBC (IV en tête) → inversion du fichier ; `scripts/solve.py` |
+| 6 | What Secret Key used by the AES encryption? (in hex format) | `d190502d3592af60c6610b15c62ce8a3` | `scripts/solve.py` → `stream_xor("avaluefromnative", key2, nonce2)` ; sortie `[key] AES key` |
+| 7 | What is the Telegram bot token used for exfil? | `8179215057:AAFxHAYKcMpgXjTEm7Kn_W-EqRKLfaXbTEs` | `strings.xml` `Ygy` (hex) → `token()` `stream_xor` puis inversion ; sortie `[tok] bot token` |
+| 8 | Provide the credentials leaked on app. (separate it using ':', ex. username:password) | `buzz3rACC0unt:fufaethanol!#1` | 20 `*.enc.png` déchiffrés → `montage.png` → `cred_crop.png`/`cred_both.png` ; `glyph.py` tranche `0`/`O` (21 px vs 23–24 px) |
+
+### Détail des tentatives non validées
+
+- **Q2 (persistance).** Le code ne laisse aucun doute : `ContextCompat.startForegroundService` puis `startForeground`, `START_STICKY`, `foregroundServiceType="mediaProjection"`. Le libellé « un mot » attendu n'a pas été trouvé : après `ForegroundService`, puis `startForegroundService` / `startForeground` / `START_STICKY` / `Service` (« aucun d'eux »), la dernière piste proposée était le nom de classe complet `android.app.Service` (ou `androidx.core.content.ContextCompat` pour l'appel).
+- **Q3 (capture).** Même situation : `MediaProjection`, `MediaProjectionManager`, `createScreenCaptureIntent`, `createVirtualDisplay`, `VirtualDisplay` et `ImageReader` ont tous été refusés. Dernière piste : `android.media.projection.MediaProjectionManager`, le nom complet avec le package — réponse acceptée mot pour mot sur la même question dans le writeup ITSEC Summit CTF 2025 « HMICast » (`hackmd.io/@AdamRayyan/BycQg36vxl`), mais non retestée ici.
+- **Q5 (chiffrement).** La chaîne est certaine (les 20 captures ne se déchiffrent qu'avec elle), mais `XOR+AES+REVERSE` a été refusée. L'ordre exact et l'orthographe attendus (compter ou non l'inversion, nommer le XOR/ChaCha20, inclure `CBC`) restent inconnus.
 
 ## Flag
 
-Pas de flag unique de type `HTB{…}` : le challenge est un questionnaire à huit réponses (`Unsolved flag` sur chaque question). La dernière réponse — les credentials lus dans `Credential.txt` via les captures déchiffrées — est :
+Pas de flag unique de type `HTB{…}` : le challenge est un questionnaire à huit réponses. La dernière réponse — les credentials lus dans `Credential.txt` via les captures déchiffrées — est :
 
 `buzz3rACC0unt:fufaethanol!#1`
 

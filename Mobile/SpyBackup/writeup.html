@@ -350,21 +350,22 @@
 
   <!-- ══ HEADER ══ -->
   <header>
-    <div class="category-tag">Mobile / Forensics · Android</div>
+    <div class="category-tag">Mobile / Forensics · Android · Questions</div>
     <h1>Spy<span class="hl">Backup</span></h1>
 
     <div class="meta-row">
-      <span class="meta-item">Event <strong>CTF</strong></span>
+      <span class="meta-item">Event <strong>CTF Inter-École 2026</strong></span>
       <span class="meta-item">Category <strong>mobile / forensics Android</strong></span>
-      <span class="meta-item">Cible <strong>com.ctf.spybackup</strong></span>
+      <span class="meta-item">Format <strong>questions (5)</strong></span>
+      <span class="meta-item">Statut <strong>4/5 validées</strong></span>
     </div>
 
     <blockquote class="chall-desc">
-      Le challenge fournit l'image d'un système de fichiers Android (arborescence <em>data/</em> + <em>sdcard/</em>,
+      Le challenge fournit l'image d'un système de fichiers Android (arborescences <em>data/</em> + <em>sdcard/</em>,
       dossier <strong>android_artifacts/</strong>). Il faut repérer le spyware <strong>com.ctf.spybackup</strong>,
-      comprendre son mécanisme d'exfiltration, puis répondre à : <em>« What is the timestamp of the last successful
-      exfiltration? (Format: YYYY-MM-DDTHH:MM:SSZ) »</em>. Le candidat le mieux étayé est
-      <strong>2025-12-21T07:27:59Z</strong> — <strong>NON validé</strong> (voir la section Flag).
+      comprendre son mécanisme d'exfiltration, puis répondre à une série de questions sur l'application et ses données.
+      La session tracée contient <strong>5 énoncés</strong> : <strong>4 réponses validées</strong>, la question du
+      timestamp de la dernière exfiltration restant <strong>non validée</strong>.
     </blockquote>
   </header>
 
@@ -375,19 +376,150 @@
     Le spyware <code>com.ctf.spybackup</code> est un service qui collecte SMS, appels, contacts, localisations et
     notifications, les empaquette dans une base SQLite, l'encode en Base64 et la POST vers un C2. L'analyse montre que
     le challenge dissémine <strong>plusieurs copies de la base avec des jeux de données différents</strong>, dont des
-    leurres, ce qui rend la question piégeuse : le « dernier exfil réussi » dépend de la base considérée.
+    leurres, ce qui rend la question du « dernier exfil réussi » piégeuse : la réponse dépend de la base considérée.
   </p>
+
+  <div class="callout tip">
+    <span class="callout-icon">✅</span>
+    <span><strong>4/5 questions validées.</strong> WorkManager work name, sender du premier SMS fallback, log tag de
+    <code>SpyNotificationService</code> et package le plus notifiant ont reçu une réponse acceptée en session (aucun
+    refus de l'utilisateur après réponse).</span>
+  </div>
 
   <div class="callout warn">
     <span class="callout-icon">⚠️</span>
-    <span><strong>État : non résolu / non validé.</strong> Tous les timestamps candidats extraits des artefacts ont été
-    soumis en session et rejetés. Ce writeup documente l'analyse complète et classe les candidats par niveau de preuve.</span>
+    <span><strong>Q1 (timestamp) non validée.</strong> Tous les timestamps candidats extraits des artefacts ont été
+    soumis puis rejetés en session. Le candidat le mieux étayé reste <code>2025-12-21T07:27:59Z</code>, mais il n'a
+    pas été confirmé.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ QUESTIONS ══ -->
+  <h2 class="w1">Questions &amp; réponses</h2>
+
+  <p>Énoncés exacts et réponses validées pendant la session de travail :</p>
+
+  <table class="summary-table">
+    <tr><th>#</th><th>Question (énoncé exact)</th><th>Réponse validée</th><th>Statut</th></tr>
+    <tr>
+      <td>1</td>
+      <td><code>What is the timestamp of the last successful exfiltration? (Format: YYYY-MM-DDTHH:MM:SSZ)</code></td>
+      <td><strong>non validée</strong> — candidat <code>2025-12-21T07:27:59Z</code> (refusé)</td>
+      <td><span class="badge red">non validée</span></td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><code>What is the unique WorkManager work name used for scheduling exfiltration?</code></td>
+      <td><code>exfil-once</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><code>What is the sender name used for the first fallback SMS if no real data is found?</code></td>
+      <td><code>BankID</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td><code>What is the Log Tag used by the SpyNotificationService?</code></td>
+      <td><code>SpyNotificationService</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>5</td>
+      <td><code>What is the package name of the app that sent the most notifications?</code></td>
+      <td><code>com.twitter.android</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+  </table>
+
+  <h3>Méthode courte</h3>
+
+  <ul class="step-list">
+    <li><strong>Q2 — WorkManager.</strong> <code>SELECT * FROM WorkName;</code> sur
+        <code>no_backup/androidx.work.workdb</code> → <code>exfil-once</code> ; la table <code>WorkTag</code> associe ce
+        work à <code>com.ctf.spybackup.ExfilWorker</code>.</li>
+    <li><strong>Q3 — premier SMS fallback.</strong> <code>SELECT * FROM sms ORDER BY id;</code> sur
+        <code>captures/1b056493c8f157c2.db</code> → première entrée <code>id=3, sender=BankID</code>,
+        message <code>Your OTP is 654321</code>.</li>
+    <li><strong>Q4 — log tag.</strong> Parsing de la string table de <code>classes3.dex</code> (APK) : entrées
+        <code>[233] SpyNotificationService</code> et <code>[235] TAG</code> → la constante <code>TAG</code> du service
+        vaut <code>SpyNotificationService</code>.</li>
+    <li><strong>Q5 — package le plus notifiant.</strong>
+        <code>SELECT package_name, COUNT(*) FROM notifications GROUP BY package_name ORDER BY 2 DESC;</code> sur
+        <code>databases/data.db</code> → <code>com.twitter.android</code> (5 notifications). Dans la capture
+        <code>media/…/633bdb66a477f272.db</code>, le maximum est <code>com.spotify.music</code> (5 également).</li>
+    <li><strong>Q1 — timestamp.</strong>
+        <code>SELECT exfil_timestamp FROM exfil WHERE status='SUCCESS' ORDER BY exfil_timestamp DESC LIMIT 1;</code>
+        sur <code>media/…/633bdb66a477f272.db</code> → <code>2025-12-21T07:27:59Z</code> ; sur <code>data.db</code> →
+        <code>2026-01-26T17:44:27Z</code>. Les deux refusés.</li>
+  </ul>
+
+  <div class="callout info">
+    <span class="callout-icon">ℹ️</span>
+    <span>Le transcript ne contient que ces <strong>cinq énoncés distincts</strong> ; l'utilisateur évoque
+    « ~9 questions » de mémoire, mais aucune trace des quatre autres dans les fichiers disponibles.</span>
+  </div>
+
+  <div class="glow-sep"></div>
+
+  <!-- ══ Q1 DETAIL ══ -->
+  <h2 class="w2">Q1 — timestamp de la dernière exfiltration</h2>
+
+  <p>Candidats soumis en session et refusés :</p>
+
+  <table class="summary-table">
+    <tr><th>Candidat</th><th>Source</th><th>Retour</th></tr>
+    <tr>
+      <td><code>2026-01-26T17:44:27Z</code></td>
+      <td>Dernier <code>SUCCESS</code> de <code>data.db</code> (sans colonne <code>endpoint</code>)</td>
+      <td><span class="badge red">« C'est pas ca »</span></td>
+    </tr>
+    <tr>
+      <td><code>2025-12-21T07:27:59Z</code></td>
+      <td>Dernier <code>SUCCESS</code> de <code>media/…/633bdb66a477f272.db</code> (avec <code>endpoint</code>)</td>
+      <td><span class="badge red">« toujours pas »</span></td>
+    </tr>
+    <tr>
+      <td><code>2025-12-20T04:38:59Z</code></td>
+      <td><code>SUCCESS</code> de <code>media/…/633bdb66a477f272.db</code></td>
+      <td><span class="badge red">« aucune des 3 »</span></td>
+    </tr>
+    <tr>
+      <td><code>2025-12-20T01:16:59Z</code></td>
+      <td><code>SUCCESS</code> de <code>media/…/633bdb66a477f272.db</code></td>
+      <td><span class="badge red">« toutes testé c'est aucune d'elle »</span></td>
+    </tr>
+    <tr>
+      <td><code>2025-12-21T18:08:34Z</code></td>
+      <td>Date de modification des captures <code>media/</code></td>
+      <td><span class="badge red">refusé (même lot)</span></td>
+    </tr>
+    <tr>
+      <td><code>2026-01-27T09:38:26Z</code></td>
+      <td>Date de modification de <code>sdcard/…/633bdb66a477f272.db</code></td>
+      <td><span class="badge red">refusé (même lot)</span></td>
+    </tr>
+    <tr>
+      <td><code>2026-01-27T09:43:46Z</code></td>
+      <td>Date de modification de <code>data.db</code></td>
+      <td><span class="badge red">refusé (même lot)</span></td>
+    </tr>
+  </table>
+
+  <div class="callout warn">
+    <span class="callout-icon">🚩</span>
+    <span><strong>Question non validée.</strong> Trois autres <code>SUCCESS</code> de la base principale seedée
+    (<code>2026-01-24T10:57:27Z</code>, <code>2026-01-25T03:29:27Z</code>, <code>2026-01-26T09:53:27Z</code>) n'ont
+    pas été testés avant la fin du transcript. Le candidat le mieux étayé — <code>2025-12-21T07:27:59Z</code>, seul
+    dernier <code>SUCCESS</code> tracé vers le vrai C2 — reste non confirmé.</span>
   </div>
 
   <div class="glow-sep"></div>
 
   <!-- ══ RECON ══ -->
-  <h2 class="w1">Reconnaissance</h2>
+  <h2 class="w3">Reconnaissance</h2>
 
   <h3>Arborescence utile</h3>
 
@@ -420,7 +552,7 @@
     Classes clés : <code>Config</code>, <code>ConfigManager</code> (valeurs leurres en dur :
     <code>https://fake-domain.com/upload</code>, intervalle 10 s), <code>SecurityLib</code> (appels natifs),
     <code>BootReceiver</code> (reprogramme l'exfil au <code>BOOT_COMPLETED</code>),
-    <code>SpyNotificationService</code> (capture les notifications).
+    <code>SpyNotificationService</code> (capture les notifications, log tag <code>SpyNotificationService</code>).
   </p>
 
   <h3>Strings natives chiffrées (lib/x86_64/libspybackup.so)</h3>
@@ -443,7 +575,7 @@ Nom tâche   @ <span class="number">0x14484</span> (8 o)    &rarr; <span class="
   <div class="glow-sep"></div>
 
   <!-- ══ ANALYSE ══ -->
-  <h2 class="w2">Analyse des artefacts</h2>
+  <h2 class="w4">Analyse des artefacts</h2>
 
   <p>
     Quatre copies de la base, toutes avec une table <code>exfil</code> mais <strong>deux schémas distincts</strong>
@@ -502,19 +634,21 @@ FAILED_404      2025-12-19T10:52:59Z
 
   <ul class="step-list">
     <li>Le fichier <code>1b056493c8f157c2.db</code> porte le <strong>SSAID de l'appareil dumpé</strong> → c'est la base
-        de la <strong>victime</strong>. Sur la victime, <strong>toutes</strong> les exfiltrations ont échoué.</li>
+        de la <strong>victime</strong>. Sur la victime, <strong>toutes</strong> les exfiltrations ont échoué ; c'est
+        aussi cette base qui contient les données de secours (fallback) de la Q3 : premier SMS <code>BankID</code>.</li>
     <li><code>633bdb66a477f272.db</code> n'est ni le SSAID ni l'android_id de la victime → base d'un <strong>autre
         appareil</strong> (banc de test de l'attaquant), où l'exfil vers le vrai C2 a réussi.</li>
     <li>Le <code>data.db</code> principal et sa copie <code>sdcard/…/633bdb…</code> emploient un <strong>schéma sans
         colonne <code>endpoint</code></strong> (<code>grep spybackup.htb</code> = 0 occurrence) et des dates
-        <strong>janvier 2026</strong> : données de garnissage (leurres) injectées par l'auteur du challenge.</li>
+        <strong>janvier 2026</strong> : données de garnissage (leurres) injectées par l'auteur du challenge. C'est
+        pourtant cette base que la Q5 désigne (5 notifications Twitter).</li>
   </ul>
 
   <h3>Sources OS corroborantes (victime)</h3>
 
   <ul class="step-list">
-    <li>WorkManager <code>no_backup/androidx.work.workdb</code> : un seul WorkSpec
-        <code>com.ctf.spybackup.ExfilWorker</code>, état <strong>ENQUEUED (0)</strong>,
+    <li>WorkManager <code>no_backup/androidx.work.workdb</code> : WorkSpec <code>exfil-once</code> (tag
+        <code>com.ctf.spybackup.ExfilWorker</code>), état <strong>ENQUEUED (0)</strong>,
         <code>last_enqueue_time = 2025-12-21T12:09:02Z</code>. Jamais passé à <code>SUCCEEDED</code> → cohérent avec 0
         exfil réussi côté victime.</li>
     <li><code>Preference.last_force_stop_ms = 1766318721043</code> → <strong>2025-12-21T12:05:21Z</strong> (app
@@ -536,42 +670,20 @@ FAILED_404      2025-12-19T10:52:59Z
 
   <div class="glow-sep"></div>
 
-  <!-- ══ EXTRACTION ══ -->
-  <h2 class="w3">Extraction du flag</h2>
-
-  <p>Interprétations possibles de « dernier exfil réussi », par niveau de preuve :</p>
-
-  <ol class="step-list">
-    <li><strong>Dernier SUCCESS avec le vrai endpoint C2</strong> (<code>633bdb66a477f272.db</code> média, colonne
-        <code>endpoint = https://spybackup.htb/upload</code>, confirmé par la string native déchiffrée) →
-        <strong>2025-12-21T07:27:59Z</strong>. C'est le candidat le plus défendable : c'est la seule base journalisant
-        des POST réellement aboutis vers le C2 réel.</li>
-    <li>Dernier SUCCESS de la base principale <code>data.db</code> (schéma sans endpoint, 2026-01) →
-        <code>2026-01-26T17:44:27Z</code>. Écarté : données de leurre, pas d'endpoint.</li>
-    <li>Côté victime (SSAID <code>1b056493…</code>) → <strong>aucun</strong> exfil réussi (tout en
-        <code>FAILED_EXCEPTION</code>).</li>
-  </ol>
-
-  <div class="callout warn">
-    <span class="callout-icon">⚠️</span>
-    <span>En session, les candidats 1 et 2, les autres SUCCESS (<code>2026-01-24/25</code>) et les dates de
-    modification de fichiers ont <strong>tous été soumis et rejetés</strong> par l'utilisateur.</span>
-  </div>
-
-  <div class="glow-sep"></div>
-
   <!-- ══ FICHIERS ══ -->
-  <h2 class="w4">Fichiers clés</h2>
+  <h2 class="intro">Fichiers clés</h2>
 
   <table class="summary-table">
     <tr><th>Fichier</th><th>Rôle</th></tr>
     <tr>
       <td><code>data/app/com.ctf.spybackup-…/base.apk</code></td>
-      <td>APK du spyware (<code>lib/*/libspybackup.so</code> contient la config C2 XOR)</td>
+      <td>APK du spyware (<code>lib/*/libspybackup.so</code> contient la config C2 XOR ; <code>classes3.dex</code>
+          contient <code>SpyNotificationService</code>)</td>
     </tr>
     <tr>
       <td><code>data/data/com.ctf.spybackup/databases/data.db</code></td>
-      <td>Base principale, <strong>leurre</strong> (SUCCESS 2026-01, sans endpoint)</td>
+      <td>Base principale, <strong>leurre</strong> (SUCCESS 2026-01, sans endpoint) ; source de la Q5
+          (<code>com.twitter.android</code>, 5 notifications)</td>
     </tr>
     <tr>
       <td><code>data/media/0/…/files/captures/633bdb66a477f272.db</code></td>
@@ -579,11 +691,12 @@ FAILED_404      2025-12-19T10:52:59Z
     </tr>
     <tr>
       <td><code>data/media/0/…/files/captures/1b056493c8f157c2.db</code></td>
-      <td>Base de la <strong>victime</strong> (SSAID), 22 <code>FAILED_EXCEPTION</code>, aucun succès</td>
+      <td>Base de la <strong>victime</strong> (SSAID), 22 <code>FAILED_EXCEPTION</code>, aucun succès ; source de la
+          Q3 (<code>BankID</code>)</td>
     </tr>
     <tr>
       <td><code>data/user/0/…/no_backup/androidx.work.workdb</code></td>
-      <td>WorkManager : <code>ExfilWorker</code> ENQUEUED, <code>last_force_stop_ms = 2025-12-21T12:05:21Z</code></td>
+      <td>WorkManager : <code>WorkName = exfil-once</code> (Q2), <code>last_force_stop_ms = 2025-12-21T12:05:21Z</code></td>
     </tr>
     <tr>
       <td><code>data/system/packages.list</code></td>
@@ -601,50 +714,47 @@ FAILED_404      2025-12-19T10:52:59Z
 
   <div class="glow-sep"></div>
 
-  <!-- ══ FLAG ══ -->
+  <!-- ══ BILAN ══ -->
   <div class="flag-box">
-    <div class="flag-label">⚠ Flag candidat — NON validé</div>
-    <div class="flag-value"><span class="word">2025-12-21T07:27:59Z</span></div>
+    <div class="flag-label">Bilan — questions validées</div>
+    <div class="flag-value"><span class="word">4 / 5</span></div>
   </div>
-
-  <div class="callout warn">
-    <span class="callout-icon">🚩</span>
-    <span><strong>Challenge NON résolu / NON validé.</strong> Aucun des timestamps extractibles des artefacts (tables
-    <code>exfil</code> des 4 bases, WorkManager, appops, usagestats, dates de modification) n'a été accepté comme
-    réponse lors des essais. Le candidat ci-dessus est retenu car c'est le seul « SUCCESS » tracé vers le véritable C2
-    (<code>https://spybackup.htb/upload</code>, déchiffré depuis <code>libspybackup.so</code>), mais il n'est pas
-    confirmé. Si la réponse attendue n'est aucun de ces timestamps, elle dépend très probablement d'une source non
-    fournie dans le dump (p. ex. logs côté serveur C2) ou d'une convention spécifique à la plateforme du challenge.</span>
-  </div>
-
-  <div class="glow-sep"></div>
-
-  <!-- ══ SUMMARY ══ -->
-  <h2 class="intro">Résumé</h2>
 
   <table class="summary-table">
-    <tr><th>Source</th><th>Nature</th><th>Dernier SUCCESS / statut</th></tr>
+    <tr><th>Question</th><th>Réponse</th><th>Statut</th></tr>
     <tr>
-      <td><code>data.db</code> (+ copie sdcard)</td>
-      <td><span class="badge red">Leurre seedé</span></td>
-      <td>2026-01-26T17:44:27Z — sans endpoint, écarté</td>
+      <td>Q1 — timestamp de la dernière exfiltration</td>
+      <td><code>2025-12-21T07:27:59Z</code> (candidat)</td>
+      <td><span class="badge red">non validée</span></td>
     </tr>
     <tr>
-      <td><code>633bdb…db</code> (média)</td>
-      <td><span class="badge green">Log réel C2</span></td>
-      <td>2025-12-21T07:27:59Z — candidat le mieux étayé</td>
+      <td>Q2 — nom du work WorkManager</td>
+      <td><code>exfil-once</code></td>
+      <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
-      <td><code>1b056493…db</code> (victime)</td>
-      <td><span class="badge blue">Appareil victime</span></td>
-      <td>Aucun succès — 22 × FAILED_EXCEPTION</td>
+      <td>Q3 — expéditeur du premier SMS fallback</td>
+      <td><code>BankID</code></td>
+      <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
-      <td>Flag soumis</td>
-      <td><span class="badge red">Non validé</span></td>
-      <td>Tous les candidats rejetés en session</td>
+      <td>Q4 — log tag de SpyNotificationService</td>
+      <td><code>SpyNotificationService</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>Q5 — package aux notifications les plus nombreuses</td>
+      <td><code>com.twitter.android</code></td>
+      <td><span class="badge green">validée</span></td>
     </tr>
   </table>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><strong>4/5 questions validées.</strong> La question du timestamp reste ouverte : aucun timestamp extractible
+    des artefacts (tables <code>exfil</code> des 4 bases, dates de modification, WorkManager, appops, usagestats) n'a été
+    accepté en session.</span>
+  </div>
 
   <hr>
 

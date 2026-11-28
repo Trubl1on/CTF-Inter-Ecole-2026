@@ -357,6 +357,7 @@
       <span class="meta-item">Event <strong>HackTheBox</strong></span>
       <span class="meta-item">Category <strong>Mobile (Android)</strong></span>
       <span class="meta-item">Vecteur <strong>APK + lib native (forensics / reverse)</strong></span>
+      <span class="meta-item">Questionnaire <strong>5 / 8 validées</strong></span>
     </div>
 
     <blockquote class="chall-desc">
@@ -394,8 +395,16 @@
   <div class="callout info">
     <span class="callout-icon">🧭</span>
     <span>Le challenge n'a pas de flag unique <code>HTB{…}</code> : c'est un questionnaire à huit
-    réponses. La dernière réponse — les credentials lus dans <code>Credential.txt</code> via les
+    questions. La dernière réponse — les credentials lus dans <code>Credential.txt</code> via les
     captures déchiffrées — fait office de flag.</span>
+  </div>
+
+  <div class="callout tip">
+    <span class="callout-icon">✅</span>
+    <span><strong>Statut réel : 5 / 8 réponses validées.</strong> Le package, la bibliothèque native,
+    la clé AES, le token Telegram et les credentials n'ont fait l'objet d'aucun retour de rejet après
+    soumission. Les deux questions « API » et la question sur la chaîne de chiffrement ont été
+    explicitement refusées et n'ont jamais reçu de libellé accepté.</span>
   </div>
 
   <div class="glow-sep"></div>
@@ -559,59 +568,123 @@ d190502d3592af60c6610b15c62ce8a3
   <div class="glow-sep"></div>
 
   <!-- ══ QUESTIONNAIRE ══ -->
-  <h2 class="w1">Questionnaire</h2>
+  <h2 class="w1">Questionnaire — énoncés exacts et réponses</h2>
 
   <p>
-    Statut du questionnaire : la chaîne <code>XOR+AES+REVERSE</code> a été proposée mais rejetée par la
-    plateforme (orthographe exacte inconnue) ; les deux questions « API » (capture et persistance) ont
-    essayé plusieurs noms sans confirmation finale.
+    Les huit énoncés ont été collés tels quels depuis la plateforme. Cinq réponses n'ont fait l'objet
+    d'aucun retour de rejet et sont considérées comme <strong>validées</strong> ; trois ont été
+    explicitement refusées et n'ont jamais reçu de libellé accepté.
   </p>
 
-  <table class="summary-table">
-    <tr><th>#</th><th>Question</th><th>Réponse</th></tr>
+  <table class="summary-table" style="table-layout: fixed; overflow-wrap: anywhere;">
+    <colgroup>
+      <col style="width: 4%">
+      <col style="width: 29%">
+      <col style="width: 31%">
+      <col style="width: 36%">
+    </colgroup>
+    <tr><th>#</th><th>Question (énoncé exact)</th><th>Réponse validée</th><th>Méthode</th></tr>
     <tr>
       <td>1</td>
-      <td>Package</td>
-      <td><code>htb.blacowhait.luckystrike</code></td>
+      <td>What is the name of the application package that is suspected to be the reason for the data theft? (ex. com.xxx.yyy)</td>
+      <td><span class="badge green">validée</span><br><code>htb.blacowhait.luckystrike</code></td>
+      <td><code>ls data/app/</code> → dossier <code>htb.blacowhait.luckystrike-yoYeqUW1pA…</code> ;
+          <code>AndroidManifest.xml</code> → <code>package="htb.blacowhait.luckystrike"</code></td>
     </tr>
     <tr>
       <td>2</td>
-      <td>API de persistance</td>
-      <td>service de premier plan (<code>startForegroundService</code>/<code>startForeground</code>,
-          <code>foregroundServiceType="mediaProjection"</code>) — libellé exact non confirmé</td>
+      <td>What is the Android API that attacker use to keep function running even the app is closed?</td>
+      <td><span class="badge red">non validée</span><br>candidats refusés : <code>ForegroundService</code>,
+          <code>startForegroundService</code>, <code>startForeground</code>, <code>START_STICKY</code>,
+          <code>Service</code> ; piste finale non testée : <code>android.app.Service</code> /
+          <code>androidx.core.content.ContextCompat</code></td>
+      <td><code>GachaActivity.java:205</code> → <code>ContextCompat.startForegroundService(this, svc)</code> ;
+          <code>CastHelper.onStartCommand</code> → <code>startForeground(1001, …)</code>, retour
+          <code>1</code> (<code>START_STICKY</code>) ; manifest
+          <code>foregroundServiceType="mediaProjection"</code></td>
     </tr>
     <tr>
       <td>3</td>
-      <td>API de capture</td>
-      <td><code>MediaProjection</code> (<code>MediaProjectionManager.createScreenCaptureIntent</code> →
-          <code>createVirtualDisplay</code> → <code>ImageReader</code>) — libellé exact non confirmé</td>
+      <td>What is the Android API that attacker use to capture victim's screen?</td>
+      <td><span class="badge red">non validée</span><br>candidats refusés : <code>MediaProjection</code>,
+          <code>MediaProjectionManager</code>, <code>createScreenCaptureIntent</code>,
+          <code>createVirtualDisplay</code>, <code>VirtualDisplay</code>, <code>ImageReader</code> ;
+          piste finale non testée : <code>android.media.projection.MediaProjectionManager</code></td>
+      <td><code>CastHelper</code> : <code>MediaProjectionManager.createScreenCaptureIntent()</code> →
+          <code>getMediaProjection()</code> → <code>createVirtualDisplay()</code> ; lecture des images
+          par <code>ImageReader</code></td>
     </tr>
     <tr>
       <td>4</td>
-      <td>Bibliothèque native</td>
-      <td><code>libluckystrike.so</code></td>
+      <td>What is the native library filename used for capture/crypto? (ex. lib.so)</td>
+      <td><span class="badge green">validée</span><br><code>libluckystrike.so</code></td>
+      <td><code>ls apk/lib/x86_64/</code> → <code>libluckystrike.so</code> (43 Ko, stripped) ;
+          <code>readelf -Ws --dyn-syms</code></td>
     </tr>
     <tr>
       <td>5</td>
-      <td>Chaîne de chiffrement</td>
-      <td>XOR maison + AES-128-CBC + inversion d'octets (libellé exact non confirmé)</td>
+      <td>Which algorithm is used for screenshot encryption? (first encryption + second encryption + third encryption + ... , ex. RC4+AES+RSA+AND+...)</td>
+      <td><span class="badge red">non validée</span><br><code>XOR+AES+REVERSE</code> explicitement rejetée ;
+          variantes proposées non confirmées (<code>XOR+AES</code>, <code>XOR+AES+REV</code>,
+          <code>CHACHA20+AES+REVERSE</code>, <code>XOR+AES-CBC+REVERSE</code>)</td>
+      <td>Chaîne réelle vérifiée par déchiffrement : LCG-XOR natif (<code>sub_4520</code>) →
+          AES-128-CBC (IV en tête) → inversion du fichier ; <code>scripts/solve.py</code></td>
     </tr>
     <tr>
       <td>6</td>
-      <td>Clé AES (hex)</td>
-      <td><code>d190502d3592af60c6610b15c62ce8a3</code></td>
+      <td>What Secret Key used by the AES encryption? (in hex format)</td>
+      <td><span class="badge green">validée</span><br><code>d190502d3592af60c6610b15c62ce8a3</code></td>
+      <td><code>scripts/solve.py</code> → <code>stream_xor("avaluefromnative", key2, nonce2)</code> ;
+          sortie <code>[key] AES key</code></td>
     </tr>
     <tr>
       <td>7</td>
-      <td>Token Telegram</td>
-      <td><code>8179215057:AAFxHAYKcMpgXjTEm7Kn_W-EqRKLfaXbTEs</code></td>
+      <td>What is the Telegram bot token used for exfil?</td>
+      <td><span class="badge green">validée</span><br><code>8179215057:AAFxHAYKcMpgXjTEm7Kn_W-EqRKLfaXbTEs</code></td>
+      <td><code>strings.xml</code> <code>Ygy</code> (hex) → <code>token()</code>
+          <code>stream_xor</code> puis inversion ; sortie <code>[tok] bot token</code></td>
     </tr>
     <tr>
       <td>8</td>
-      <td>Credentials</td>
-      <td><code>buzz3rACC0unt:fufaethanol!#1</code></td>
+      <td>Provide the credentials leaked on app. (separate it using ':', ex. username:password)</td>
+      <td><span class="badge green">validée</span><br><code>buzz3rACC0unt:fufaethanol!#1</code></td>
+      <td>20 <code>*.enc.png</code> déchiffrés → <code>montage.png</code> →
+          <code>cred_crop.png</code>/<code>cred_both.png</code> ; <code>glyph.py</code> tranche
+          <code>0</code>/<code>O</code> (21 px vs 23–24 px)</td>
     </tr>
   </table>
+
+  <h3>Détail des tentatives non validées</h3>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><strong>Q2 (persistance).</strong> Le code ne laisse aucun doute :
+    <code>ContextCompat.startForegroundService</code> puis <code>startForeground</code>,
+    <code>START_STICKY</code>, <code>foregroundServiceType="mediaProjection"</code>. Le libellé
+    « un mot » attendu n'a pas été trouvé : après <code>ForegroundService</code>, puis
+    <code>startForegroundService</code> / <code>startForeground</code> / <code>START_STICKY</code> /
+    <code>Service</code> (« aucun d'eux »), la dernière piste proposée était le nom de classe complet
+    <code>android.app.Service</code> (ou <code>androidx.core.content.ContextCompat</code> pour l'appel).</span>
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><strong>Q3 (capture).</strong> Même situation : <code>MediaProjection</code>,
+    <code>MediaProjectionManager</code>, <code>createScreenCaptureIntent</code>,
+    <code>createVirtualDisplay</code>, <code>VirtualDisplay</code> et <code>ImageReader</code> ont tous
+    été refusés. Dernière piste : <code>android.media.projection.MediaProjectionManager</code>, le nom
+    complet avec le package — réponse acceptée mot pour mot sur la même question dans le writeup
+    ITSEC Summit CTF 2025 « HMICast » (<code>hackmd.io/@AdamRayyan/BycQg36vxl</code>), mais non
+    retestée ici.</span>
+  </div>
+
+  <div class="callout warn">
+    <span class="callout-icon">⚠️</span>
+    <span><strong>Q5 (chiffrement).</strong> La chaîne est certaine (les 20 captures ne se déchiffrent
+    qu'avec elle), mais <code>XOR+AES+REVERSE</code> a été refusée. L'ordre exact et l'orthographe
+    attendus (compter ou non l'inversion, nommer le XOR/ChaCha20, inclure <code>CBC</code>) restent
+    inconnus.</span>
+  </div>
 
   <div class="glow-sep"></div>
 
@@ -650,6 +723,11 @@ d190502d3592af60c6610b15c62ce8a3
       <td><span class="badge green">captures déchiffrées</span></td>
       <td><code>Credential.txt</code> → credentials du serveur</td>
     </tr>
+    <tr>
+      <td>Questionnaire</td>
+      <td><span class="badge green">5 validées</span> <span class="badge red">3 non validées</span></td>
+      <td>Q1, Q4, Q6, Q7, Q8 validées ; Q2, Q3, Q5 sans libellé accepté</td>
+    </tr>
   </table>
 
   <!-- ══ FLAG ══ -->
@@ -659,9 +737,10 @@ d190502d3592af60c6610b15c62ce8a3
   </div>
 
   <p>
-    Login associé : <code>https://servermanager.bleco.htb</code>. Les huit questions sont marquées
-    <em>Unsolved flag</em> ; la clé AES et le token Telegram ci-dessus ont été retrouvés mais les
-    libellés exacts des deux questions « API » et de la chaîne de chiffrement restent non confirmés.
+    Login associé : <code>https://servermanager.bleco.htb</code>. Les huit questions partent d'un
+    statut <em>Unsolved flag</em> ; cinq réponses n'ont jamais été rejetées (package, bibliothèque
+    native, clé AES, token Telegram, credentials), trois sont restées sans libellé accepté (les deux
+    questions « API » et la chaîne de chiffrement).
   </p>
 
   <div class="glow-sep"></div>

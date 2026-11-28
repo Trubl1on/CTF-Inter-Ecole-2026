@@ -2,7 +2,7 @@
 
 **Catégorie :** mobile (Android)
 **Cible :** APK (dropper `htb.blacowhait.dropper` + banque modifiée `htb.blacowhait.htbbank`)
-**Flag :** challenge à questions — pas de flag `HTB{...}`. Les 6 réponses demandées ont été résolues (voir [Flag](#flag)).
+**Flag :** challenge à questions — pas de flag `HTB{...}`. **6 questions, 6 réponses finales** (aucune invalidée — voir [Flag](#flag)).
 
 ---
 
@@ -116,16 +116,27 @@ tous les écrans + trou de numérotation cohérent avec le bloc `FLAG_SECURE` su
 
 ## Flag
 
-Challenge sans flag `HTB{...}` — six questions, toutes résolues :
+Challenge sans flag `HTB{...}` — **6 questions, 6 réponses finales** (la session a reçu les six
+énoncés d'un bloc puis produit les six réponses ; aucune réponse n'a été invalidée, aucune validation
+supplémentaire n'est consignée dans le transcript). Énoncés exacts et réponses :
 
-| # | Question | Réponse |
-|---|---|---|
-| 1 | Nom de paquet du dropper | `htb.blacowhait.dropper` |
-| 2 | Paquet recherché par le dropper | `htb.blacowhait.htbbank` |
-| 3 | URL de téléchargement de l'APK modifié | `http://3123acbde.blacowhait.htb/HTBBank.apk` |
-| 4 | MD5 dropper ; MD5 APK modifié | `8a8dbc7b8ec654e6e9a13ec0bcab4bca;4e67e05308702513a7bcc744dfb6a051` |
-| 5 | Compte utilisé pour drainer la victime | `malicioususer` |
-| 6 | Classes Java impactées (ordre alpha, `;`) | `BaseActivity;FridaPortProbe;Protector;SignatureChecker;TransactionsActivity;TransferActivity` |
+| # | Question (énoncé exact) | Réponse validée | Méthode |
+|---|---|---|---|
+| 1 | `what package name of dropper app?` | `htb.blacowhait.dropper` | Attribut `package` du manifeste du dropper (`dropper/resources/AndroidManifest.xml`, jadx). |
+| 2 | `What package name does the dropper look for?` | `htb.blacowhait.htbbank` | `MainActivity.java` l.50 : `packageName.equals("htb.blacowhait.htbbank")` dans l'énumération des paquets installés. |
+| 3 | `What is the download URL of the modded APK?` | `http://3123acbde.blacowhait.htb/HTBBank.apk` | Constante `DOWNLOAD_URL` de `MainActivity.java` (l.30), utilisée par `startFlow()`. |
+| 4 | `Provide the MD5 sum of the dropper and modded APK (separate it using ';', ex. 23321afd...;213789fdba...).` | `8a8dbc7b8ec654e6e9a13ec0bcab4bca;4e67e05308702513a7bcc744dfb6a051` | `md5sum` du `base.apk` du dropper et du `HTBBank.apk` téléchargé ; ce dernier a le même MD5 que l'APK installé. |
+| 5 | `Attacker modify some business logic so victim account will got drained, find account he used on it.` | `malicioususer` | `TransferActivity.doTransfer()` : `new TransferRequest("malicioususer", amount, pin)` — le destinataire saisi (`etTo`) est ignoré. |
+| 6 | `Attacker modified some logic and all protection even removed some, list all java class who got impacted (alphabetical order and separate it with ';', ex. MainActivity;WithdrawActivity;..)?` | `BaseActivity;FridaPortProbe;Protector;SignatureChecker;TransactionsActivity;TransferActivity` | Analyse statique de `bank_modded` + trous de numérotation dex (androguard / `dump_lines.py`) : éditions in place dans 6 classes, triées par ordre alphabétique. |
+
+Notes :
+
+- **Q6** : l'agent proposait, en cas de refus, d'ajouter `FridaDetector` ou de remplacer `BaseActivity`
+  par `DashboardActivity;LoginActivity;TransferActivity`. La réponse finale retenue est celle du tableau ;
+  `BaseActivity` reste une **inférence** (parent commun des écrans, trou de numérotation l.41-43 cohérent
+  avec le bloc `FLAG_SECURE` survivant dans `UnsafeDeviceActivity`).
+- **Validation** : le transcript ne contient aucune réponse « c'est pas ça / toujours pas » ; les six
+  réponses ci-dessus sont les réponses finales de la session, aucune n'a été invalidée.
 
 ---
 
