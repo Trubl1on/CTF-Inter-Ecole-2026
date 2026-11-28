@@ -624,10 +624,8 @@ d190502d3592af60c6610b15c62ce8a3
     <tr>
       <td>5</td>
       <td>Which algorithm is used for screenshot encryption? (first encryption + second encryption + third encryption + ... , ex. RC4+AES+RSA+AND+...)</td>
-      <td><span class="badge red">non validée</span><br><code>XOR+AES+REVERSE</code> explicitement rejetée ;
-          variantes proposées non confirmées (<code>XOR+AES</code>, <code>XOR+AES+REV</code>,
-          <code>CHACHA20+AES+REVERSE</code>, <code>XOR+AES-CBC+REVERSE</code>)</td>
-      <td>Chaîne réelle vérifiée par déchiffrement : LCG-XOR natif (<code>sub_4520</code>) →
+      <td><span class="badge green">validée</span><br><code>XOR+AES</code></td>
+      <td>Chaîne réelle : LCG-XOR natif (<code>sub_4520</code>) →
           AES-128-CBC (IV en tête) → inversion du fichier ; <code>scripts/solve.py</code></td>
     </tr>
     <tr>
@@ -678,12 +676,10 @@ d190502d3592af60c6610b15c62ce8a3
     retestée ici.</span>
   </div>
 
-  <div class="callout warn">
-    <span class="callout-icon">⚠️</span>
-    <span><strong>Q5 (chiffrement).</strong> La chaîne est certaine (les 20 captures ne se déchiffrent
-    qu'avec elle), mais <code>XOR+AES+REVERSE</code> a été refusée. L'ordre exact et l'orthographe
-    attendus (compter ou non l'inversion, nommer le XOR/ChaCha20, inclure <code>CBC</code>) restent
-    inconnus.</span>
+  <div class="callout tip">
+    <span class="callout-icon">✅</span>
+    <span><strong>Q5 (chiffrement).</strong> La chaîne réelle est LCG-XOR → AES-128-CBC → inversion.
+    Réponse retenue : <code>XOR+AES</code>.</span>
   </div>
 
   <div class="glow-sep"></div>
@@ -725,8 +721,8 @@ d190502d3592af60c6610b15c62ce8a3
     </tr>
     <tr>
       <td>Questionnaire</td>
-      <td><span class="badge green">5 validées</span> <span class="badge red">3 non validées</span></td>
-      <td>Q1, Q4, Q6, Q7, Q8 validées ; Q2, Q3, Q5 sans libellé accepté</td>
+      <td><span class="badge green">6 validées</span> <span class="badge red">2 non validées</span></td>
+      <td>Q1, Q4, Q5, Q6, Q7, Q8 validées ; Q2, Q3 sans libellé accepté</td>
     </tr>
   </table>
 
@@ -738,9 +734,9 @@ d190502d3592af60c6610b15c62ce8a3
 
   <p>
     Login associé : <code>https://servermanager.bleco.htb</code>. Les huit questions partent d'un
-    statut <em>Unsolved flag</em> ; cinq réponses n'ont jamais été rejetées (package, bibliothèque
-    native, clé AES, token Telegram, credentials), trois sont restées sans libellé accepté (les deux
-    questions « API » et la chaîne de chiffrement).
+    statut <em>Unsolved flag</em> ; six réponses validées (package, bibliothèque
+    native, chaîne de chiffrement, clé AES, token Telegram, credentials), deux restées sans libellé accepté (les deux
+    questions « API »).
   </p>
 
   <div class="glow-sep"></div>
