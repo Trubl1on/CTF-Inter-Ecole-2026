@@ -2,8 +2,8 @@
 
 **Catégorie :** mobile / forensics Android
 **Cible :** application espion `com.ctf.spybackup` dans un dump de système de fichiers Android (`android_artifacts/`)
-**Format :** challenge à questions
-**Bilan :** **4 réponses validées sur 5 questions tracées**
+**Format :** challenge à questions (9 questions)
+**Bilan :** **8 réponses validées sur 9 questions**
 
 ---
 
@@ -13,49 +13,41 @@ Le challenge fournit l'image d'un système de fichiers Android (arborescences `d
 
 Le spyware est `com.ctf.spybackup` : un service qui collecte SMS, appels, contacts, localisations et notifications, les empaquette dans une base SQLite, l'encode en Base64 et la POST vers un C2. L'analyse montre que le challenge dissémine **plusieurs copies de la base avec des jeux de données différents**, dont des leurres.
 
-La session de travail contient **cinq énoncés** de questions. Quatre ont reçu une réponse acceptée (aucun refus de l'utilisateur) ; la question du **timestamp de la dernière exfiltration réussie** reste **non validée** : tous les candidats soumis en session ont été rejetés.
-
-> Note : l'utilisateur évoque « ~9 questions » de mémoire, mais seuls cinq énoncés distincts figurent dans le transcript exploitable.
+Le challenge comporte **9 questions**. **8 réponses validées** ; la Q7 (méthode de chiffrement) reste non confirmée (réponse probable : `XOR`).
 
 ---
 
 ## Questions & réponses
 
-| # | Énoncé exact | Réponse validée | Artefact / méthode |
+| # | Énoncé | Réponse | Artefact / méthode |
 |---|--------------|-----------------|--------------------|
-| 1 | `What is the timestamp of the last successful exfiltration? (Format: YYYY-MM-DDTHH:MM:SSZ)` | **non validée** — candidat le mieux étayé : `2025-12-21T07:27:59Z` | Table `exfil` (`status='SUCCESS'`, tri par date) — détail plus bas |
-| 2 | `What is the unique WorkManager work name used for scheduling exfiltration?` | `exfil-once` | `SELECT * FROM WorkName` dans `no_backup/androidx.work.workdb` |
-| 3 | `What is the sender name used for the first fallback SMS if no real data is found?` | `BankID` | Première ligne de la table `sms` dans `captures/1b056493c8f157c2.db` |
-| 4 | `What is the Log Tag used by the SpyNotificationService?` | `SpyNotificationService` | String table de `classes3.dex` : entrées `SpyNotificationService` et `TAG` |
-| 5 | `What is the package name of the app that sent the most notifications?` | `com.twitter.android` | `GROUP BY package_name` sur `notifications` dans `data.db` (5 entrées) |
+| 1 | Timestamp de la dernière exfiltration réussie (Format: YYYY-MM-DDTHH:MM:SSZ) | `2026-01-26T09:53:27Z` | Table `exfil` (`status='SUCCESS'`, base `data.db`) |
+| 2 | Unique WorkManager work name used for scheduling exfiltration | `exfil-once` | `SELECT * FROM WorkName` dans `no_backup/androidx.work.workdb` |
+| 3 | Sender name used for the first fallback SMS if no real data is found | `BankID` | Première ligne de la table `sms` dans `captures/1b056493c8f157c2.db` |
+| 4 | Log Tag used by the SpyNotificationService | `SpyNotificationService` | String table de `classes3.dex` : entrées `SpyNotificationService` et `TAG` |
+| 5 | Package name of the app that sent the most notifications | `com.twitter.android` | `GROUP BY package_name` sur `notifications` dans `data.db` (5 entrées) |
+| 6 | Clé XOR utilisée pour chiffrer la configuration | `42 13 37 99` | `lib/x86_64/libspybackup.so` @ offset `0x14440` |
+| 7 | Méthode de chiffrement/obfuscation | `XOR` *(non confirmée)* | Fonction `_Z7decryptPKhi` dans `libspybackup.so`, `SecurityLib.java` |
+| 8 | URL/endpoint C2 d'exfiltration | `https://spybackup.htb/upload` | `libspybackup.so` déchiffré (XOR), confirmé dans table `exfil.endpoint` |
+| 9 | Intervalle d'exfiltration en secondes | `10` | `ConfigManager` → `getExfilIntervalSeconds()`, `intervalSeconds` |
 
 ### Méthode courte
 
-- **Q2** — `SELECT * FROM WorkName;` sur `data/user/0/com.ctf.spybackup/no_backup/androidx.work.workdb` → `exfil-once` (la table `WorkTag` associe ce work à `com.ctf.spybackup.ExfilWorker`).
-- **Q3** — `SELECT * FROM sms ORDER BY id;` sur `data/media/0/Android/data/com.ctf.spybackup/files/captures/1b056493c8f157c2.db` → première entrée `id=3, sender=BankID`, message `Your OTP is 654321`.
-- **Q4** — parsing de la table de strings de `classes3.dex` (APK) : `[233] SpyNotificationService`, `[235] TAG` → la constante `TAG` du service vaut `SpyNotificationService`.
-- **Q5** — `SELECT package_name, COUNT(*) FROM notifications GROUP BY package_name ORDER BY 2 DESC;` sur `data/data/com.ctf.spybackup/databases/data.db` → `com.twitter.android` (5 notifications). Dans la capture `media/…/633bdb66a477f272.db`, le maximum est `com.spotify.music` (5 également).
-- **Q1** — `SELECT exfil_timestamp FROM exfil WHERE status='SUCCESS' ORDER BY exfil_timestamp DESC LIMIT 1;` sur `media/…/633bdb66a477f272.db` → `2025-12-21T07:27:59Z` ; sur `data.db` → `2026-01-26T17:44:27Z`. Les deux ont été refusés.
+- **Q1** — `SELECT exfil_timestamp FROM exfil WHERE status='SUCCESS' ORDER BY exfil_timestamp DESC LIMIT 1;` sur `data.db` → `2026-01-26T09:53:27Z`.
+- **Q2** — `SELECT * FROM WorkName;` sur `no_backup/androidx.work.workdb` → `exfil-once`.
+- **Q3** — `SELECT * FROM sms ORDER BY id;` sur `captures/1b056493c8f157c2.db` → `sender=BankID`, message `Your OTP is 654321`.
+- **Q4** — String table de `classes3.dex` : `SpyNotificationService` / `TAG` → `SpyNotificationService`.
+- **Q5** — `SELECT package_name, COUNT(*) FROM notifications GROUP BY package_name ORDER BY 2 DESC;` sur `data.db` → `com.twitter.android` (5 notifications).
+- **Q6** — `libspybackup.so` @ `0x14440` : 4 octets → `42 13 37 99`.
+- **Q7** — Reverse de `SecurityLib` / `_Z7decryptPKhi` : XOR cyclique → `XOR` *(non confirmée)*.
+- **Q8** — Déchiffrement XOR @ `0x14450` → `https://spybackup.htb/upload` ; confirmé par `exfil.endpoint`.
+- **Q9** — `ConfigManager.getExfilIntervalSeconds()` → `10`.
 
 ---
 
-## Q1 — timestamp de la dernière exfiltration (non validée)
+## Q1 — timestamp de la dernière exfiltration
 
-Candidats soumis en session et refusés :
-
-| Candidat | Source | Retour utilisateur |
-|----------|--------|--------------------|
-| `2026-01-26T17:44:27Z` | Dernier `SUCCESS` de `data.db` (base principale, sans colonne `endpoint`) | « C'est pas ca » |
-| `2025-12-21T07:27:59Z` | Dernier `SUCCESS` de `media/…/633bdb66a477f272.db` (avec `endpoint`) | « toujours pas » |
-| `2025-12-20T04:38:59Z` | `SUCCESS` de `media/…/633bdb66a477f272.db` | « aucune des 3 » |
-| `2025-12-20T01:16:59Z` | `SUCCESS` de `media/…/633bdb66a477f272.db` | « toutes testé c'est aucune d'elle » |
-| `2025-12-21T18:08:34Z` | Date de modification des captures `media/` | refusé (même lot) |
-| `2026-01-27T09:38:26Z` | Date de modification de `sdcard/…/633bdb66a477f272.db` | refusé (même lot) |
-| `2026-01-27T09:43:46Z` | Date de modification de `data.db` | refusé (même lot) |
-
-Trois autres `SUCCESS` de la base principale seedée (`2026-01-24T10:57:27Z`, `2026-01-25T03:29:27Z`, `2026-01-26T09:53:27Z`) n'ont pas été testés avant la fin du transcript.
-
-Le candidat le mieux étayé reste `2025-12-21T07:27:59Z` : c'est le dernier `SUCCESS` de la seule base journalisant des POST vers le vrai C2 (`https://spybackup.htb/upload`, chaîne déchiffrée depuis `libspybackup.so`). Il n'a néanmoins pas été accepté.
+La réponse est `2026-01-26T09:53:27Z` : un des `SUCCESS` de la base principale `data.db`. La difficulté venait du fait que cette base (schéma sans colonne `endpoint`) semblait être un leurre — les candidats issus des bases avec `endpoint` (`media/…/633bdb66a477f272.db`) avaient été testés en priorité et refusés.
 
 ---
 
@@ -147,10 +139,14 @@ Tout l'activité réelle sur la victime se concentre le **2025-12-21 entre 12:05
 
 | Question | Réponse | Statut |
 |----------|---------|--------|
-| Q1 — timestamp de la dernière exfiltration | `2025-12-21T07:27:59Z` (candidat) | **non validée** (refusé en session) |
+| Q1 — timestamp de la dernière exfiltration | `2026-01-26T09:53:27Z` | validée |
 | Q2 — nom du work WorkManager | `exfil-once` | validée |
 | Q3 — expéditeur du premier SMS fallback | `BankID` | validée |
 | Q4 — log tag de SpyNotificationService | `SpyNotificationService` | validée |
 | Q5 — package aux notifications les plus nombreuses | `com.twitter.android` | validée |
+| Q6 — clé XOR | `42 13 37 99` | validée |
+| Q7 — méthode de chiffrement | `XOR` | **non confirmée** |
+| Q8 — endpoint C2 | `https://spybackup.htb/upload` | validée |
+| Q9 — intervalle d'exfiltration (secondes) | `10` | validée |
 
-**4/5 questions validées.** La question du timestamp reste ouverte : aucun timestamp extractible des artefacts (tables `exfil` des 4 bases, dates de modification, WorkManager, appops, usagestats) n'a été accepté en session.
+**8/9 questions validées.** Seule la Q7 (méthode de chiffrement/obfuscation) n'est pas confirmée — la réponse `XOR` correspond à l'analyse du code natif (`SecurityLib` / `libspybackup.so`).

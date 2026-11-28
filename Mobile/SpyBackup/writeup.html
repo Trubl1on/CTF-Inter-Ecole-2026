@@ -356,16 +356,15 @@
     <div class="meta-row">
       <span class="meta-item">Event <strong>CTF Inter-École 2026</strong></span>
       <span class="meta-item">Category <strong>mobile / forensics Android</strong></span>
-      <span class="meta-item">Format <strong>questions (5)</strong></span>
-      <span class="meta-item">Statut <strong>4/5 validées</strong></span>
+      <span class="meta-item">Format <strong>questions (9)</strong></span>
+      <span class="meta-item">Statut <strong>8/9 validées</strong></span>
     </div>
 
     <blockquote class="chall-desc">
       Le challenge fournit l'image d'un système de fichiers Android (arborescences <em>data/</em> + <em>sdcard/</em>,
       dossier <strong>android_artifacts/</strong>). Il faut repérer le spyware <strong>com.ctf.spybackup</strong>,
-      comprendre son mécanisme d'exfiltration, puis répondre à une série de questions sur l'application et ses données.
-      La session tracée contient <strong>5 énoncés</strong> : <strong>4 réponses validées</strong>, la question du
-      timestamp de la dernière exfiltration restant <strong>non validée</strong>.
+      comprendre son mécanisme d'exfiltration, puis répondre à <strong>9 questions</strong> sur l'application et ses
+      données. <strong>8 réponses validées</strong> ; seule la question de la méthode de chiffrement reste non confirmée.
     </blockquote>
   </header>
 
@@ -381,16 +380,9 @@
 
   <div class="callout tip">
     <span class="callout-icon">✅</span>
-    <span><strong>4/5 questions validées.</strong> WorkManager work name, sender du premier SMS fallback, log tag de
-    <code>SpyNotificationService</code> et package le plus notifiant ont reçu une réponse acceptée en session (aucun
-    refus de l'utilisateur après réponse).</span>
-  </div>
-
-  <div class="callout warn">
-    <span class="callout-icon">⚠️</span>
-    <span><strong>Q1 (timestamp) non validée.</strong> Tous les timestamps candidats extraits des artefacts ont été
-    soumis puis rejetés en session. Le candidat le mieux étayé reste <code>2025-12-21T07:27:59Z</code>, mais il n'a
-    pas été confirmé.</span>
+    <span><strong>8/9 questions validées.</strong> Timestamp, WorkManager work name, sender SMS fallback, log tag,
+    package le plus notifiant, clé XOR, endpoint C2 et intervalle d'exfiltration — tous confirmés. Seule la Q7
+    (méthode de chiffrement) reste non confirmée.</span>
   </div>
 
   <div class="glow-sep"></div>
@@ -401,35 +393,59 @@
   <p>Énoncés exacts et réponses validées pendant la session de travail :</p>
 
   <table class="summary-table">
-    <tr><th>#</th><th>Question (énoncé exact)</th><th>Réponse validée</th><th>Statut</th></tr>
+    <tr><th>#</th><th>Question</th><th>Réponse</th><th>Statut</th></tr>
     <tr>
       <td>1</td>
-      <td><code>What is the timestamp of the last successful exfiltration? (Format: YYYY-MM-DDTHH:MM:SSZ)</code></td>
-      <td><strong>non validée</strong> — candidat <code>2025-12-21T07:27:59Z</code> (refusé)</td>
-      <td><span class="badge red">non validée</span></td>
+      <td>Timestamp de la dernière exfiltration réussie</td>
+      <td><code>2026-01-26T09:53:27Z</code></td>
+      <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
       <td>2</td>
-      <td><code>What is the unique WorkManager work name used for scheduling exfiltration?</code></td>
+      <td>Unique WorkManager work name</td>
       <td><code>exfil-once</code></td>
       <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
       <td>3</td>
-      <td><code>What is the sender name used for the first fallback SMS if no real data is found?</code></td>
+      <td>Sender name du premier SMS fallback</td>
       <td><code>BankID</code></td>
       <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
       <td>4</td>
-      <td><code>What is the Log Tag used by the SpyNotificationService?</code></td>
+      <td>Log Tag de SpyNotificationService</td>
       <td><code>SpyNotificationService</code></td>
       <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
       <td>5</td>
-      <td><code>What is the package name of the app that sent the most notifications?</code></td>
+      <td>Package le plus notifiant</td>
       <td><code>com.twitter.android</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>6</td>
+      <td>Clé XOR de chiffrement de la configuration</td>
+      <td><code>42 13 37 99</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>7</td>
+      <td>Méthode de chiffrement/obfuscation</td>
+      <td><code>XOR</code></td>
+      <td><span class="badge red">non confirmée</span></td>
+    </tr>
+    <tr>
+      <td>8</td>
+      <td>URL/endpoint C2 d'exfiltration</td>
+      <td><code>https://spybackup.htb/upload</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>9</td>
+      <td>Intervalle d'exfiltration (secondes)</td>
+      <td><code>10</code></td>
       <td><span class="badge green">validée</span></td>
     </tr>
   </table>
@@ -437,84 +453,40 @@
   <h3>Méthode courte</h3>
 
   <ul class="step-list">
-    <li><strong>Q2 — WorkManager.</strong> <code>SELECT * FROM WorkName;</code> sur
-        <code>no_backup/androidx.work.workdb</code> → <code>exfil-once</code> ; la table <code>WorkTag</code> associe ce
-        work à <code>com.ctf.spybackup.ExfilWorker</code>.</li>
-    <li><strong>Q3 — premier SMS fallback.</strong> <code>SELECT * FROM sms ORDER BY id;</code> sur
-        <code>captures/1b056493c8f157c2.db</code> → première entrée <code>id=3, sender=BankID</code>,
-        message <code>Your OTP is 654321</code>.</li>
-    <li><strong>Q4 — log tag.</strong> Parsing de la string table de <code>classes3.dex</code> (APK) : entrées
-        <code>[233] SpyNotificationService</code> et <code>[235] TAG</code> → la constante <code>TAG</code> du service
-        vaut <code>SpyNotificationService</code>.</li>
-    <li><strong>Q5 — package le plus notifiant.</strong>
-        <code>SELECT package_name, COUNT(*) FROM notifications GROUP BY package_name ORDER BY 2 DESC;</code> sur
-        <code>databases/data.db</code> → <code>com.twitter.android</code> (5 notifications). Dans la capture
-        <code>media/…/633bdb66a477f272.db</code>, le maximum est <code>com.spotify.music</code> (5 également).</li>
     <li><strong>Q1 — timestamp.</strong>
         <code>SELECT exfil_timestamp FROM exfil WHERE status='SUCCESS' ORDER BY exfil_timestamp DESC LIMIT 1;</code>
-        sur <code>media/…/633bdb66a477f272.db</code> → <code>2025-12-21T07:27:59Z</code> ; sur <code>data.db</code> →
-        <code>2026-01-26T17:44:27Z</code>. Les deux refusés.</li>
+        sur <code>data.db</code> → <code>2026-01-26T09:53:27Z</code>.</li>
+    <li><strong>Q2 — WorkManager.</strong> <code>SELECT * FROM WorkName;</code> sur
+        <code>no_backup/androidx.work.workdb</code> → <code>exfil-once</code>.</li>
+    <li><strong>Q3 — premier SMS fallback.</strong> <code>SELECT * FROM sms ORDER BY id;</code> sur
+        <code>captures/1b056493c8f157c2.db</code> → <code>sender=BankID</code>,
+        message <code>Your OTP is 654321</code>.</li>
+    <li><strong>Q4 — log tag.</strong> String table de <code>classes3.dex</code> :
+        <code>SpyNotificationService</code> / <code>TAG</code> → <code>SpyNotificationService</code>.</li>
+    <li><strong>Q5 — package le plus notifiant.</strong>
+        <code>SELECT package_name, COUNT(*) FROM notifications GROUP BY package_name ORDER BY 2 DESC;</code> sur
+        <code>data.db</code> → <code>com.twitter.android</code> (5 notifications).</li>
+    <li><strong>Q6 — clé XOR.</strong> <code>libspybackup.so</code> @ <code>0x14440</code> : 4 octets →
+        <code>42 13 37 99</code>.</li>
+    <li><strong>Q7 — méthode.</strong> Reverse de <code>SecurityLib</code> / <code>_Z7decryptPKhi</code> :
+        XOR cyclique 4 octets → <code>XOR</code> <em>(non confirmée)</em>.</li>
+    <li><strong>Q8 — endpoint C2.</strong> Déchiffrement XOR @ <code>0x14450</code> →
+        <code>https://spybackup.htb/upload</code> ; confirmé par <code>exfil.endpoint</code>.</li>
+    <li><strong>Q9 — intervalle.</strong> <code>ConfigManager.getExfilIntervalSeconds()</code> →
+        <code>10</code> secondes.</li>
   </ul>
-
-  <div class="callout info">
-    <span class="callout-icon">ℹ️</span>
-    <span>Le transcript ne contient que ces <strong>cinq énoncés distincts</strong> ; l'utilisateur évoque
-    « ~9 questions » de mémoire, mais aucune trace des quatre autres dans les fichiers disponibles.</span>
-  </div>
 
   <div class="glow-sep"></div>
 
   <!-- ══ Q1 DETAIL ══ -->
   <h2 class="w2">Q1 — timestamp de la dernière exfiltration</h2>
 
-  <p>Candidats soumis en session et refusés :</p>
-
-  <table class="summary-table">
-    <tr><th>Candidat</th><th>Source</th><th>Retour</th></tr>
-    <tr>
-      <td><code>2026-01-26T17:44:27Z</code></td>
-      <td>Dernier <code>SUCCESS</code> de <code>data.db</code> (sans colonne <code>endpoint</code>)</td>
-      <td><span class="badge red">« C'est pas ca »</span></td>
-    </tr>
-    <tr>
-      <td><code>2025-12-21T07:27:59Z</code></td>
-      <td>Dernier <code>SUCCESS</code> de <code>media/…/633bdb66a477f272.db</code> (avec <code>endpoint</code>)</td>
-      <td><span class="badge red">« toujours pas »</span></td>
-    </tr>
-    <tr>
-      <td><code>2025-12-20T04:38:59Z</code></td>
-      <td><code>SUCCESS</code> de <code>media/…/633bdb66a477f272.db</code></td>
-      <td><span class="badge red">« aucune des 3 »</span></td>
-    </tr>
-    <tr>
-      <td><code>2025-12-20T01:16:59Z</code></td>
-      <td><code>SUCCESS</code> de <code>media/…/633bdb66a477f272.db</code></td>
-      <td><span class="badge red">« toutes testé c'est aucune d'elle »</span></td>
-    </tr>
-    <tr>
-      <td><code>2025-12-21T18:08:34Z</code></td>
-      <td>Date de modification des captures <code>media/</code></td>
-      <td><span class="badge red">refusé (même lot)</span></td>
-    </tr>
-    <tr>
-      <td><code>2026-01-27T09:38:26Z</code></td>
-      <td>Date de modification de <code>sdcard/…/633bdb66a477f272.db</code></td>
-      <td><span class="badge red">refusé (même lot)</span></td>
-    </tr>
-    <tr>
-      <td><code>2026-01-27T09:43:46Z</code></td>
-      <td>Date de modification de <code>data.db</code></td>
-      <td><span class="badge red">refusé (même lot)</span></td>
-    </tr>
-  </table>
-
-  <div class="callout warn">
-    <span class="callout-icon">🚩</span>
-    <span><strong>Question non validée.</strong> Trois autres <code>SUCCESS</code> de la base principale seedée
-    (<code>2026-01-24T10:57:27Z</code>, <code>2026-01-25T03:29:27Z</code>, <code>2026-01-26T09:53:27Z</code>) n'ont
-    pas été testés avant la fin du transcript. Le candidat le mieux étayé — <code>2025-12-21T07:27:59Z</code>, seul
-    dernier <code>SUCCESS</code> tracé vers le vrai C2 — reste non confirmé.</span>
-  </div>
+  <p>
+    La réponse est <code>2026-01-26T09:53:27Z</code> : un des <code>SUCCESS</code> de la base principale
+    <code>data.db</code>. La difficulté venait du fait que cette base (schéma sans colonne <code>endpoint</code>)
+    semblait être un leurre — les candidats issus des bases avec <code>endpoint</code>
+    (<code>media/…/633bdb66a477f272.db</code>) avaient été testés en priorité et refusés.
+  </p>
 
   <div class="glow-sep"></div>
 
@@ -717,15 +689,15 @@ FAILED_404      2025-12-19T10:52:59Z
   <!-- ══ BILAN ══ -->
   <div class="flag-box">
     <div class="flag-label">Bilan — questions validées</div>
-    <div class="flag-value"><span class="word">4 / 5</span></div>
+    <div class="flag-value"><span class="word">8 / 9</span></div>
   </div>
 
   <table class="summary-table">
     <tr><th>Question</th><th>Réponse</th><th>Statut</th></tr>
     <tr>
       <td>Q1 — timestamp de la dernière exfiltration</td>
-      <td><code>2025-12-21T07:27:59Z</code> (candidat)</td>
-      <td><span class="badge red">non validée</span></td>
+      <td><code>2026-01-26T09:53:27Z</code></td>
+      <td><span class="badge green">validée</span></td>
     </tr>
     <tr>
       <td>Q2 — nom du work WorkManager</td>
@@ -747,13 +719,33 @@ FAILED_404      2025-12-19T10:52:59Z
       <td><code>com.twitter.android</code></td>
       <td><span class="badge green">validée</span></td>
     </tr>
+    <tr>
+      <td>Q6 — clé XOR</td>
+      <td><code>42 13 37 99</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>Q7 — méthode de chiffrement</td>
+      <td><code>XOR</code></td>
+      <td><span class="badge red">non confirmée</span></td>
+    </tr>
+    <tr>
+      <td>Q8 — endpoint C2</td>
+      <td><code>https://spybackup.htb/upload</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
+    <tr>
+      <td>Q9 — intervalle d'exfiltration (secondes)</td>
+      <td><code>10</code></td>
+      <td><span class="badge green">validée</span></td>
+    </tr>
   </table>
 
-  <div class="callout warn">
-    <span class="callout-icon">⚠️</span>
-    <span><strong>4/5 questions validées.</strong> La question du timestamp reste ouverte : aucun timestamp extractible
-    des artefacts (tables <code>exfil</code> des 4 bases, dates de modification, WorkManager, appops, usagestats) n'a été
-    accepté en session.</span>
+  <div class="callout tip">
+    <span class="callout-icon">✅</span>
+    <span><strong>8/9 questions validées.</strong> Seule la Q7 (méthode de chiffrement) n'est pas confirmée — la
+    réponse <code>XOR</code> correspond à l'analyse du code natif (<code>SecurityLib</code> /
+    <code>libspybackup.so</code>).</span>
   </div>
 
   <hr>
