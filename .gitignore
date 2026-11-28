@@ -6,3 +6,5 @@
 !/README.md
 !**/writeup.md
 !**/writeup.html
+!/index.html
+!/.nojekyll

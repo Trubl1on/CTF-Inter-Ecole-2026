@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTF Inter-École 2026 — Writeups</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg:       #0b0c10;
+    --surface:  #111318;
+    --card:     #161b22;
+    --border:   #1f2937;
+    --accent:   #00ffa3;
+    --accent2:  #ff4d6d;
+    --accent3:  #5e81f4;
+    --text:     #cdd6f4;
+    --muted:    #6b7280;
+    --tag-bg:   #1a2035;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 17px;
+    line-height: 1.75;
+    min-height: 100vh;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,255,163,0.012) 2px,
+      rgba(0,255,163,0.012) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .page-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 3rem 2rem 6rem;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2rem;
+    margin-bottom: 3rem;
+  }
+
+  .category-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: rgba(0,255,163,0.08);
+    border: 1px solid rgba(0,255,163,0.25);
+    padding: 0.25rem 0.75rem;
+    border-radius: 2px;
+    margin-bottom: 1.2rem;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 5vw, 3.2rem);
+    font-weight: 700;
+    line-height: 1.1;
+    color: #fff;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+  }
+
+  h1 span.hl { color: var(--accent); }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    margin-top: 1.25rem;
+  }
+
+  .meta-item {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .meta-item strong { color: var(--text); font-weight: 400; }
+
+  .chall-desc {
+    margin-top: 1.5rem;
+    padding: 1.25rem 1.5rem;
+    background: var(--card);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    font-style: italic;
+    color: #a0aec0;
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+
+  /* ── Flag box ── */
+  .flag-box {
+    margin: 2.5rem 0;
+    padding: 1.5rem 2rem;
+    background: linear-gradient(135deg, rgba(0,255,163,0.07) 0%, rgba(94,129,244,0.07) 100%);
+    border: 1px solid rgba(0,255,163,0.3);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .flag-box .flag-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
+
+  .flag-box .flag-value {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.3rem;
+    color: #fff;
+    letter-spacing: 0.05em;
+    word-break: break-all;
+  }
+
+  .flag-box .flag-value .word { color: var(--accent); }
+
+  /* ── Section headings ── */
+  h2 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #fff;
+    margin: 3rem 0 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  h2::before {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 1.4em;
+    border-radius: 2px;
+  }
+  h2.w1::before  { background: var(--accent); }
+  h2.w2::before  { background: var(--accent2); }
+  h2.w3::before  { background: var(--accent3); }
+  h2.w4::before  { background: #f9c74f; }
+  h2.intro::before { background: var(--muted); }
+
+  h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin: 1.75rem 0 0.6rem;
+  }
+
+  p { margin-bottom: 1rem; }
+
+  /* ── Steps ── */
+  .step-list {
+    list-style: none;
+    counter-reset: steps;
+    padding: 0;
+  }
+
+  .step-list li {
+    counter-increment: steps;
+    position: relative;
+    padding: 0.9rem 1.2rem 0.9rem 3.5rem;
+    margin-bottom: 0.6rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+  }
+
+  .step-list li::before {
+    content: counter(steps, decimal-leading-zero);
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── Image cards ── */
+  .img-card {
+    margin: 1.5rem 0;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .img-card img { width: 100%; display: block; }
+
+  .img-card figcaption {
+    padding: 0.7rem 1.1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.76rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    letter-spacing: 0.04em;
+  }
+
+  .img-card figcaption .fig-id { color: var(--accent); margin-right: 0.5rem; }
+
+  /* ── Code / mono ── */
+  code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88em;
+    color: var(--accent);
+    background: rgba(0,255,163,0.06);
+    padding: 0.1em 0.4em;
+    border-radius: 3px;
+  }
+
+  .code-block {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.1rem 1.4rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    color: #a6e3a1;
+    overflow-x: auto;
+    margin: 1rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .code-block .comment { color: var(--muted); }
+  .code-block .keyword { color: var(--accent3); }
+  .code-block .string  { color: #f9e2af; }
+  .code-block .number  { color: var(--accent2); }
+
+  /* ── Callout ── */
+  .callout {
+    display: flex;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border-radius: 6px;
+    margin: 1.25rem 0;
+    font-size: 0.93rem;
+  }
+
+  .callout.info { background: rgba(94,129,244,0.08);  border-left: 3px solid var(--accent3); }
+  .callout.warn { background: rgba(255,77,109,0.08);  border-left: 3px solid var(--accent2); }
+  .callout.tip  { background: rgba(0,255,163,0.07);   border-left: 3px solid var(--accent);  }
+
+  .callout-icon { font-size: 1.1rem; line-height: 1.75; flex-shrink: 0; }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--border); margin: 2.5rem 0; }
+
+  /* ── Summary table ── */
+  .summary-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.82rem;
+    margin: 1rem 0;
+  }
+
+  .summary-table th {
+    text-align: left;
+    padding: 0.6rem 1rem;
+    background: var(--tag-bg);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 400;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .summary-table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 0.15rem 0.55rem;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  .badge.green { background: rgba(0,255,163,0.12);  color: var(--accent);  border: 1px solid rgba(0,255,163,0.25); }
+  .badge.red   { background: rgba(255,77,109,0.12); color: var(--accent2); border: 1px solid rgba(255,77,109,0.25); }
+  .badge.blue  { background: rgba(94,129,244,0.12); color: var(--accent3); border: 1px solid rgba(94,129,244,0.25); }
+
+  /* ── Glow line separator ── */
+  .glow-sep {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin: 3rem 0;
+    opacity: 0.4;
+  }
+
+  /* ── Math / highlight block ── */
+  .math-block {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.88rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent3);
+    border-radius: 0 6px 6px 0;
+    padding: 0.9rem 1.4rem;
+    margin: 1rem 0;
+    color: #b0c4f5;
+    line-height: 2;
+  }
+
+  .lead { color: var(--muted); font-family:'Share Tech Mono',monospace; font-size:0.85rem; margin-top:0.5rem; }
+  .chall-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:1rem; margin:1.25rem 0 2rem; }
+  .chall-card { display:block; text-decoration:none; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1rem 1.2rem; transition:border-color .15s, transform .15s; }
+  .chall-card:hover { border-color:var(--accent); transform:translateY(-2px); }
+  .cc-name { font-family:'Space Mono',monospace; font-weight:700; color:#fff; font-size:1.05rem; margin-bottom:0.3rem; }
+  .cc-sub { font-family:'Share Tech Mono',monospace; font-size:0.72rem; color:var(--muted); letter-spacing:0.04em; margin-bottom:0.7rem; }
+  .cc-flag .badge { word-break:break-all; font-size:0.72rem; }
+</style>
+
+</head>
+<body>
+<div class="page-wrap">
+  <header>
+    <div class="category-tag">Writeups · 20 challenges</div>
+    <h1>CTF <span class="hl">Inter-École</span> 2026</h1>
+    <p class="lead">13/20 flags capturés · un dossier par challenge · clique pour ouvrir la writeup.</p>
+  </header>
+
+  <h2 class="w1">Crypto</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="Crypto/Twisted%20Cloud/writeup.html">
+      <div class="cc-name">Twisted Cloud</div>
+      <div class="cc-sub">Crypto · PRNG Mersenne Twister</div>
+      <div class="cc-flag"><span class="badge red">HTB{fake_flag_for_testing}</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">Forensic</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="Forensic/Leaked/writeup.html">
+      <div class="cc-name">Leaked</div>
+      <div class="cc-sub">Forensics · Memory Analysis</div>
+      <div class="cc-flag"><span class="badge red">HTB{wh0_l34k3d_th3_cr3ds!!!!?}</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">Fullpwn</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="Fullpwn/Crawl/writeup.html">
+      <div class="cc-name">Crawl</div>
+      <div class="cc-sub">fullpwn · Active Directory</div>
+      <div class="cc-flag"><span class="badge green">HTB{crawl1ng_thr09ugh_d3m_l1nks_4_pr0f1t5}</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">IA</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="IA/ChronoLeak/writeup.html">
+      <div class="cc-name">ChronoLeak</div>
+      <div class="cc-sub">IA / ML · Gradient Leakage</div>
+      <div class="cc-flag"><span class="badge green">HTB{l0r4_l34k_s3cr3ts}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Controlled%20Meltdown/writeup.html">
+      <div class="cc-name">Controlled Meltdown</div>
+      <div class="cc-sub">IA · Adversarial / Model Evasion</div>
+      <div class="cc-flag"><span class="badge green">HTB{rbmk_r34ct0r5_d0nt_3xpl0d3}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Neon%20Registry/writeup.html">
+      <div class="cc-name">Neon Registry</div>
+      <div class="cc-sub">MCP / JSON-RPC · LFI → RCE</div>
+      <div class="cc-flag"><span class="badge green">HTB{m1n1ng_my_w4y_1n70_mcP}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Oracle%27s%20Blindspot/writeup.html">
+      <div class="cc-name">Oracle&#x27;s Blindspot</div>
+      <div class="cc-sub">IA / ML · Adversarial / Fooling Image</div>
+      <div class="cc-flag"><span class="badge red">HTB{non_récupéré}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Shadow%20Syndicate/writeup.html">
+      <div class="cc-name">Shadow Syndicate</div>
+      <div class="cc-sub">IA / ML · Federated Learning Backdoor</div>
+      <div class="cc-flag"><span class="badge green">HTB{ph4nt0m_cr3d1ts_fl0w_thr0ugh_sh4d0ws}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Shard%20Council/writeup.html">
+      <div class="cc-name">Shard Council</div>
+      <div class="cc-sub">IA / LLM · Prompt Injection</div>
+      <div class="cc-flag"><span class="badge green">HTB{1nf1ltr4t3d_m4n1pul4t3d_r4153d_4_r3b3l10n}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Yen%20Vault%20Oracle/writeup.html">
+      <div class="cc-name">Yen Vault Oracle</div>
+      <div class="cc-sub">IA / LLM · MCP Server · SSTI</div>
+      <div class="cc-flag"><span class="badge green">HTB{f0rm4tt3d_r3nd3r3d_4ll_th3_w4y}</span></div>
+    </a>
+    <a class="chall-card" href="IA/Yokado%20Tickets/writeup.html">
+      <div class="cc-name">Yokado Tickets</div>
+      <div class="cc-sub">IA / LLM · Web · Prompt Injection</div>
+      <div class="cc-flag"><span class="badge green">HTB{1nd1r3c7-4cc355-byp4553d-tr4v3rs3d}</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">ICS</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="ICS/Radiated/writeup.html">
+      <div class="cc-name">Radiated</div>
+      <div class="cc-sub">ICS / SCADA · Modbus TCP</div>
+      <div class="cc-flag"><span class="badge red">non résolu — HTB{?}</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">Mobile</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="Mobile/HTB%20Bank/writeup.html">
+      <div class="cc-name">HTB Bank</div>
+      <div class="cc-sub">Mobile · Android</div>
+      <div class="cc-flag"><span class="badge red">non capturé</span></div>
+    </a>
+    <a class="chall-card" href="Mobile/Lucky%20Cast%20Strike/writeup.html">
+      <div class="cc-name">Lucky Cast Strike</div>
+      <div class="cc-sub">Mobile · Android Forensics / Reverse</div>
+      <div class="cc-flag"><span class="badge red">buzz3rACC0unt:fufaethanol!#1</span></div>
+    </a>
+    <a class="chall-card" href="Mobile/SpyBackup/writeup.html">
+      <div class="cc-name">SpyBackup</div>
+      <div class="cc-sub">Mobile / Forensics · Android</div>
+      <div class="cc-flag"><span class="badge red">2025-12-21T07:27:59Z</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">Pwn</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="Pwn/Final%20Key/writeup.html">
+      <div class="cc-name">Final Key</div>
+      <div class="cc-sub">pwn · ret2libc</div>
+      <div class="cc-flag"><span class="badge green">HTB{f4k3_fl4g_4_t35t1ng}</span></div>
+    </a>
+  </div>
+
+  <h2 class="w1">Web</h2>
+  <div class="chall-grid">
+    <a class="chall-card" href="Web/Guild/writeup.html">
+      <div class="cc-name">Guild</div>
+      <div class="cc-sub">web · SSTI Flask / Jinja2</div>
+      <div class="cc-flag"><span class="badge green">HTB{f4k3_fl4g_f0r_t35t1ng}</span></div>
+    </a>
+    <a class="chall-card" href="Web/IOI%20SaveData/writeup.html">
+      <div class="cc-name">IOI SaveData</div>
+      <div class="cc-sub">Web · SSRF gopher → uWSGI → RCE</div>
+      <div class="cc-flag"><span class="badge green">HTB{f4k3_fl4g_f0r_t3st1ng}</span></div>
+    </a>
+    <a class="chall-card" href="Web/Siren/writeup.html">
+      <div class="cc-name">Siren</div>
+      <div class="cc-sub">Web · Blind OS Command Injection</div>
+      <div class="cc-flag"><span class="badge green">HTB{non_confirmé — voir section Flag}</span></div>
+    </a>
+    <a class="chall-card" href="Web/Vax%20Register/writeup.html">
+      <div class="cc-name">Vax Register</div>
+      <div class="cc-sub">Web · Mass-Assignment</div>
+      <div class="cc-flag"><span class="badge green">HTB{f4k3_fl4g_f0r_t3st1ng}</span></div>
+    </a>
+  </div>
+
+  <hr>
+  <p class="lead">Source : github.com/Trubl1on/CTF-Inter-Ecole-2026</p>
+</div>
+</body>
+</html>
